@@ -1,0 +1,99 @@
+/* ------------------------------------------------------------------ */
+/* 素屿·暖焙 设计变量：以品牌元素板色板为唯一依据                        */
+/* 谷香棕 #87522D · 暖麦黄 #DE9954 · 自然绿 #7D7F4E · 奶油白 #FCEEDC      */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+
+  /* 谷香棕与可可层次 */
+  --color-cocoa-ink: #3e2313;
+  --color-cocoa-800: #4a2b18;
+  --color-cocoa-700: #5c341c;
+  --color-cocoa-600: #6f4122;
+  --color-cocoa: #87522d;
+  --color-cocoa-300: #b98d6d;
+
+  /* 文字 */
+  --color-text: #4a2b18;
+  --color-text-soft: #73523b;
+  --color-text-on-dark: #fff8ee;
+  --color-text-on-dark-soft: #f2dcc4;
+
+  /* 暖麦黄层次 */
+  --color-wheat: #de9954;
+  --color-wheat-strong: #c67f38;
+  --color-wheat-soft: #f2c894;
+  --color-wheat-pale: #fbe5cc;
+  --color-wheat-wash: #fdf1e2;
+
+  /* 自然绿层次 */
+  --color-green: #7d7f4e;
+  --color-green-deep: #5f6238;
+  --color-green-ink: #4e512d;
+  --color-green-soft: #e9e7d3;
+  --color-green-pale: #f3f1e3;
+
+  /* 奶油白与表面 */
+  --color-cream: #fcecdc;
+  --color-cream-deep: #f7e0c4;
+  --color-logo-bg: #fdf3e6;
+  --color-surface: #fff9f1;
+  --color-surface-strong: #fffdf9;
+  --color-line: #ead4ba;
+  --color-line-strong: #d6b48d;
+  --color-field-border: #c9a37e;
+
+  /* 状态色（同色系暖调） */
+  --color-danger: #a63f2a;
+  --color-danger-deep: #872f1d;
+  --color-danger-bg: #fbe7dd;
+  --color-danger-line: #e7bba8;
+  --color-success: #55642f;
+  --color-success-bg: #eae9d7;
+  --color-success-line: #cdd0ad;
+  --color-warn: #8b551f;
+  --color-warn-bg: #fbe4c6;
+  --color-warn-line: #ecc994;
+  --color-info: #6d4a2d;
+  --color-info-bg: #f6e5d2;
+  --color-info-line: #e5cbb0;
+
+  /* 字体：仅设备自带 / 系统回退，不加载联网字体 */
+  --font-body:
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC',
+    system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display:
+    'Yuanti SC', 'YouYuan', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    system-ui, sans-serif;
+  --font-latin:
+    'Avenir Next', 'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  /* 圆角 */
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-xl: 36px;
+  --radius-2xl: 46px;
+  --radius-pill: 999px;
+
+  /* 温暖阴影 */
+  --shadow-xs: 0 2px 6px rgba(92, 52, 28, 0.06);
+  --shadow-sm: 0 6px 16px -10px rgba(92, 52, 28, 0.32);
+  --shadow-md: 0 18px 38px -24px rgba(92, 52, 28, 0.42);
+  --shadow-lg: 0 34px 66px -34px rgba(92, 52, 28, 0.55);
+
+  /* 布局 */
+  --container: 1180px;
+  --gutter: 20px;
+  --header-h: 78px;
+
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 16px;
+  }
+}

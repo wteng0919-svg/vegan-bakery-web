@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-label="素屿·暖焙 森林可可 商品插画">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDF3E6"/>
+      <stop offset="1" stop-color="#F5DCC0"/>
+    </linearGradient>
+    <linearGradient id="cake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8A5635"/>
+      <stop offset="1" stop-color="#4C2B18"/>
+    </linearGradient>
+    <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A0673E"/>
+      <stop offset="1" stop-color="#7A4828"/>
+    </linearGradient>
+    <linearGradient id="ganache" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E4025"/>
+      <stop offset="1" stop-color="#3F2314"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="640" fill="url(#bg)"/>
+
+  <!-- 品牌弧线、太阳与飞鸟 -->
+  <path d="M72 322C76 176 196 62 384 48" fill="none" stroke="#DE9954" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="654" cy="120" r="54" fill="#F6D2A2" opacity=".85"/>
+  <path d="M596 172q18-18 36-8 10-15 28-10-10 15-26 16-16 2-38 2Z" fill="#87522D" opacity=".8"/>
+  <path d="M668 206q13-14 27-7 9-12 23-9-8 12-21 14-13 2-29 2Z" fill="#87522D" opacity=".62"/>
+
+  <!-- 起伏山丘与绿色弧形田野 -->
+  <path d="M0 490c146-60 270-20 394 14 136 36 260-24 406-6v142H0Z" fill="#EBD0AD"/>
+  <path d="M0 552c162-58 302 14 456 10 134-4 246-44 344-22v100H0Z" fill="#7D7F4E"/>
+  <path d="M0 604c182-44 382 4 800-28v64H0Z" fill="#696C3F"/>
+
+  <!-- 盘子 -->
+  <ellipse cx="400" cy="512" rx="268" ry="38" fill="#3F2415" opacity=".22" filter="url(#soft)"/>
+  <ellipse cx="400" cy="504" rx="284" ry="44" fill="#E8CFAF"/>
+  <ellipse cx="400" cy="494" rx="254" ry="36" fill="#FFF9F1"/>
+  <path d="M184 500c112 30 320 30 432 0" fill="none" stroke="#E5CEB2" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 蛋糕主体 -->
+  <rect x="212" y="276" width="376" height="206" rx="28" fill="url(#cake)"/>
+  <path d="M232 394c40 16 80 16 120 0s80-16 120 0 80 16 96 0" fill="none" stroke="#B57C50" stroke-width="6" stroke-linecap="round" opacity=".65"/>
+  <path d="M232 444c42 15 82 15 122 0s80-15 120 0 80 15 94 0" fill="none" stroke="#B57C50" stroke-width="5" stroke-linecap="round" opacity=".5"/>
+
+  <!-- 淋面 -->
+  <path d="M212 306c0-36 28-62 62-62h252c34 0 62 26 62 62v28c-20-16-36-16-52 0s-34 16-50 0-34-16-50 0-34 16-50 0-34-16-50 0-34 16-50 0-34-16-50 0-26 16-28 0Z" fill="url(#frost)"/>
+  <path d="M212 332c-10 30 0 54 16 56 14 2 24-14 20-38Z" fill="#7A4828"/>
+  <path d="M588 332c10 30 2 54-12 56-14 2-24-14-20-38Z" fill="#7A4828"/>
+  <path d="M306 338c-4 22 4 34 14 34s16-12 12-32Z" fill="#6E4025"/>
+  <path d="M468 338c-4 22 4 34 14 34s16-12 12-32Z" fill="#6E4025"/>
+
+  <!-- 顶部可可甘纳许 -->
+  <ellipse cx="400" cy="256" rx="190" ry="48" fill="#4A2A18"/>
+  <ellipse cx="400" cy="248" rx="178" ry="38" fill="url(#ganache)"/>
+  <path d="M266 244c38-18 78-18 118-4M420 238c36-12 76-10 110 6" fill="none" stroke="#9B6843" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+
+  <!-- 榛子、可可碎与叶片 -->
+  <g fill="#DE9954">
+    <ellipse cx="300" cy="228" rx="21" ry="13" transform="rotate(-22 300 228)"/>
+    <ellipse cx="356" cy="214" rx="22" ry="14" transform="rotate(14 356 214)"/>
+    <ellipse cx="420" cy="222" rx="22" ry="14" transform="rotate(-12 420 222)"/>
+    <ellipse cx="482" cy="226" rx="21" ry="13" transform="rotate(24 482 226)"/>
+    <ellipse cx="392" cy="248" rx="19" ry="12" transform="rotate(6 392 248)"/>
+  </g>
+  <g fill="#F3CA98">
+    <ellipse cx="294" cy="224" rx="8" ry="4" transform="rotate(-22 294 224)"/>
+    <ellipse cx="350" cy="210" rx="8" ry="4" transform="rotate(14 350 210)"/>
+    <ellipse cx="414" cy="218" rx="8" ry="4" transform="rotate(-12 414 218)"/>
+    <ellipse cx="476" cy="222" rx="8" ry="4" transform="rotate(24 476 222)"/>
+  </g>
+  <g fill="#7D7F4E">
+    <path d="M256 240c-28-26-60-24-80-2 22 24 54 24 80 2Z"/>
+    <path d="M538 236c26-24 58-22 80-2-22 24-54 26-80 2Z"/>
+    <path d="M408 196c-2-30 16-48 42-50 6 28-12 46-42 50Z" fill="#8E9060"/>
+  </g>
+  <g fill="none" stroke="#5F6139" stroke-width="4" stroke-linecap="round" opacity=".65">
+    <path d="M190 240c24-8 44-8 62 0M558 240c20-10 38-12 56-6"/>
+  </g>
+  <g fill="#DE9954" opacity=".9">
+    <circle cx="268" cy="306" r="6"/><circle cx="366" cy="322" r="5"/><circle cx="436" cy="292" r="5"/><circle cx="512" cy="318" r="6"/><circle cx="390" cy="352" r="4"/>
+  </g>
+
+  <!-- 前景可可枝叶 -->
+  <path d="M96 494c28-30 66-36 102-14-22 32-60 40-102 14Z" fill="#7D7F4E"/>
+  <path d="M596 478c26-32 64-40 102-20-22 34-60 42-102 20Z" fill="#7D7F4E"/>
+  <g fill="#DE9954">
+    <ellipse cx="140" cy="452" rx="20" ry="11" transform="rotate(-28 140 452)"/>
+    <ellipse cx="640" cy="440" rx="20" ry="11" transform="rotate(28 640 440)"/>
+    <circle cx="682" cy="506" r="9"/><circle cx="116" cy="520" r="8"/>
+  </g>
+</svg>

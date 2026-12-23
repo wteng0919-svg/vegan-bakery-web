@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-label="素屿·暖焙 柠檬云朵 商品插画">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDF3E6"/>
+      <stop offset="1" stop-color="#FAE6C6"/>
+    </linearGradient>
+    <linearGradient id="curd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F8D583"/>
+      <stop offset="1" stop-color="#DE9954"/>
+    </linearGradient>
+    <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C58A4E"/>
+      <stop offset="1" stop-color="#9A6234"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#F5E6D2"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="640" fill="url(#bg)"/>
+
+  <!-- 太阳与云 -->
+  <path d="M72 300C80 166 190 66 360 48" fill="none" stroke="#DE9954" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="648" cy="122" r="58" fill="#F8D8AE" opacity=".9"/>
+  <g fill="#FFF9F1" opacity=".9">
+    <ellipse cx="192" cy="142" rx="52" ry="20"/>
+    <ellipse cx="230" cy="130" rx="36" ry="22"/>
+    <ellipse cx="160" cy="150" rx="30" ry="14"/>
+  </g>
+  <path d="M584 190q16-16 34-8 10-14 27-9-9 14-25 15-14 2-36 2Z" fill="#87522D" opacity=".72"/>
+
+  <!-- 起伏的田野 -->
+  <path d="M0 500c132-58 262-22 392 14 132 36 262-26 408-8v134H0Z" fill="#F0D5B3"/>
+  <path d="M0 556c156-54 304 16 450 12 136-4 250-44 350-24v96H0Z" fill="#7D7F4E"/>
+  <path d="M0 606c180-44 384 4 800-26v60H0Z" fill="#969768"/>
+
+  <!-- 盘子 -->
+  <ellipse cx="400" cy="520" rx="286" ry="40" fill="#87522D" opacity=".2" filter="url(#soft)"/>
+  <ellipse cx="400" cy="512" rx="302" ry="46" fill="#EAD3B6"/>
+  <ellipse cx="400" cy="500" rx="272" ry="38" fill="#FFF9F1"/>
+  <path d="M166 506c118 34 350 34 468 0" fill="none" stroke="#E6D0B4" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 挞壳 -->
+  <path d="M178 432c0-24 18-42 42-42h360c24 0 42 18 42 42l-20 58c-6 18-22 28-42 28H240c-20 0-36-10-42-28Z" fill="url(#crust)"/>
+  <g fill="none" stroke="#E3B37D" stroke-width="6" stroke-linecap="round" opacity=".55">
+    <path d="M236 452v54M286 452v60M336 452v62M386 452v62M436 452v62M486 452v60M536 452v54"/>
+  </g>
+  <path d="M176 422c22 20 140 34 224 34s202-14 224-34c0-24-18-42-42-42H218c-24 0-42 18-42 42Z" fill="#D5A064"/>
+  <ellipse cx="400" cy="420" rx="190" ry="36" fill="#F4D48B"/>
+
+  <!-- 柠檬凝乳内馅 -->
+  <ellipse cx="400" cy="412" rx="172" ry="28" fill="url(#curd)"/>
+  <path d="M262 410c36 12 88 18 138 18s102-6 138-18" fill="none" stroke="#FBE5A8" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+
+  <!-- 云朵般的植物奶油 -->
+  <g fill="url(#cloud)">
+    <ellipse cx="288" cy="374" rx="56" ry="40"/>
+    <ellipse cx="346" cy="348" rx="62" ry="52"/>
+    <ellipse cx="414" cy="342" rx="64" ry="56"/>
+    <ellipse cx="478" cy="364" rx="58" ry="46"/>
+    <ellipse cx="526" cy="392" rx="40" ry="30"/>
+  </g>
+  <g fill="#F3DFC6">
+    <ellipse cx="280" cy="396" rx="40" ry="14"/>
+    <ellipse cx="540" cy="406" rx="28" ry="10"/>
+  </g>
+  <g fill="none" stroke="#E6C9A6" stroke-width="4" stroke-linecap="round" opacity=".8">
+    <path d="M316 352c16 12 36 12 52 0M392 342c18 14 42 14 60 0M464 352c16 10 32 10 48 0"/>
+  </g>
+  <!-- 炙烤焦糖斑 -->
+  <g fill="#DE9954" opacity=".8">
+    <ellipse cx="348" cy="312" rx="17" ry="9" transform="rotate(-18 348 312)"/>
+    <ellipse cx="424" cy="302" rx="19" ry="10" transform="rotate(10 424 302)"/>
+    <ellipse cx="486" cy="336" rx="14" ry="8" transform="rotate(24 486 336)"/>
+  </g>
+
+  <!-- 薄荷叶与柠檬片 -->
+  <g fill="#7D7F4E">
+    <path d="M388 300c-34-46-76-54-108-26 26 42 66 52 108 26Z"/>
+    <path d="M404 296c10-50 46-74 86-64-10 44-42 66-86 64Z" fill="#8E9060"/>
+    <path d="M396 298c-22-44-12-78 20-98 26 36 20 72-20 98Z"/>
+  </g>
+  <g fill="none" stroke="#F4E7CF" stroke-width="4" stroke-linecap="round" opacity=".75">
+    <path d="M300 284c28-2 52 8 72 24M420 278c20-24 42-36 62-40M402 284c-2-26 6-48 18-64"/>
+  </g>
+  <g transform="translate(536 360) rotate(18)">
+    <circle r="34" fill="#F6D57E"/>
+    <circle r="27" fill="#FBEAAD"/>
+    <g stroke="#F1C65B" stroke-width="4" stroke-linecap="round">
+      <path d="M0-24V24M-21-12L21 12M-21 12L21-12"/>
+    </g>
+    <circle r="5" fill="#FFF9E8"/>
+  </g>
+
+  <!-- 前景谷粒 -->
+  <g fill="#DE9954">
+    <ellipse cx="130" cy="486" rx="19" ry="10" transform="rotate(-26 130 486)"/>
+    <ellipse cx="662" cy="496" rx="19" ry="10" transform="rotate(22 662 496)"/>
+    <circle cx="100" cy="522" r="7"/><circle cx="700" cy="532" r="7"/>
+  </g>
+  <path d="M584 520c26-28 60-34 94-16-20 30-54 38-94 16Z" fill="#7D7F4E"/>
+</svg>

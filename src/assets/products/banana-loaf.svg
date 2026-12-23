@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-label="素屿·暖焙 可可香蕉磅蛋糕 商品插画">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDF3E6"/>
+      <stop offset="1" stop-color="#F5DCC0"/>
+    </linearGradient>
+    <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C88B52"/>
+      <stop offset="1" stop-color="#9A5F33"/>
+    </linearGradient>
+    <linearGradient id="crumb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D8A066"/>
+      <stop offset="1" stop-color="#B97845"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF9F1"/>
+      <stop offset="1" stop-color="#F1DFC8"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="640" fill="url(#bg)"/>
+
+  <!-- 太阳弧线与飞鸟 -->
+  <path d="M74 320C76 174 196 64 384 48" fill="none" stroke="#DE9954" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="650" cy="124" r="58" fill="#F8D8AE" opacity=".85"/>
+  <path d="M596 174q16-17 34-8 10-15 28-10-10 15-26 16-14 2-36 2Z" fill="#87522D" opacity=".78"/>
+  <path d="M668 210q13-14 27-7 9-12 23-9-8 12-21 14-13 2-29 2Z" fill="#87522D" opacity=".6"/>
+
+  <!-- 起伏的田野 -->
+  <path d="M0 494c132-58 260-20 390 14 132 36 262-24 410-6v138H0Z" fill="#EED3B1"/>
+  <path d="M0 552c152-56 300 14 452 12 136-4 248-46 348-24v100H0Z" fill="#7D7F4E"/>
+  <path d="M0 604c180-44 382 4 800-28v64H0Z" fill="#969768"/>
+
+  <!-- 烘焙纸与木板 -->
+  <ellipse cx="400" cy="516" rx="290" ry="40" fill="#5C341C" opacity=".18" filter="url(#soft)"/>
+  <path d="M112 472h576l-30 52H142Z" fill="#A56C3C"/>
+  <path d="M128 472h544" stroke="#C58C57" stroke-width="8" stroke-linecap="round" opacity=".7"/>
+  <path d="M148 404c40-30 76-26 108 4l-18 80c-32 14-66 10-98-10Z" fill="url(#paper)"/>
+  <path d="M652 404c-40-30-76-26-108 4l18 80c32 14 66 10 98-10Z" fill="url(#paper)"/>
+  <g fill="none" stroke="#E2CEB4" stroke-width="4" stroke-linecap="round" opacity=".8">
+    <path d="M168 430c22 2 40 10 54 24M632 430c-22 2-40 10-54 24"/>
+  </g>
+
+  <!-- 磅蛋糕主体 -->
+  <path d="M150 468l42-188c6-28 26-44 54-44h308c28 0 48 16 54 44l42 188c-160 54-340 54-500 0Z" fill="url(#crust)"/>
+  <path d="M192 444l32-148c4-18 16-28 34-28h284c18 0 30 10 34 28l32 148c-128 42-288 42-416 0Z" fill="url(#crumb)"/>
+  <path d="M222 292c30-54 68-28 94-10 26-42 62-38 86-10 28-40 64-34 86 2 22-12 48-8 66 18l14 52c-108-28-236-28-360 6Z" fill="#DDA86D"/>
+
+  <!-- 可可大理石纹与香蕉/巧克力碎 -->
+  <path d="M230 348c46 22 88 18 128-2s84-14 122 6 70 18 92 8" fill="none" stroke="#6A3D24" stroke-width="13" stroke-linecap="round" opacity=".72"/>
+  <path d="M240 398c44 20 82 14 118-4s80-12 118 8 66 14 88 4" fill="none" stroke="#6A3D24" stroke-width="11" stroke-linecap="round" opacity=".62"/>
+  <path d="M250 300c34 12 66 10 96-2" fill="none" stroke="#8A5635" stroke-width="9" stroke-linecap="round" opacity=".5"/>
+
+  <g fill="#4C2B18">
+    <ellipse cx="286" cy="378" rx="12" ry="9" transform="rotate(-20 286 378)"/>
+    <ellipse cx="352" cy="332" rx="13" ry="10" transform="rotate(16 352 332)"/>
+    <ellipse cx="424" cy="386" rx="13" ry="10" transform="rotate(-12 424 386)"/>
+    <ellipse cx="498" cy="342" rx="12" ry="9" transform="rotate(22 498 342)"/>
+    <ellipse cx="534" cy="404" rx="11" ry="8" transform="rotate(-18 534 404)"/>
+    <ellipse cx="384" cy="420" rx="10" ry="8"/>
+  </g>
+  <g fill="#F3D08A">
+    <ellipse cx="318" cy="340" rx="22" ry="15" transform="rotate(-18 318 340)"/>
+    <ellipse cx="462" cy="380" rx="23" ry="15" transform="rotate(14 462 380)"/>
+    <ellipse cx="396" cy="306" rx="20" ry="13" transform="rotate(4 396 306)"/>
+  </g>
+  <g fill="#FBE7B8" opacity=".85">
+    <ellipse cx="312" cy="336" rx="9" ry="5" transform="rotate(-18 312 336)"/>
+    <ellipse cx="456" cy="376" rx="9" ry="5" transform="rotate(14 456 376)"/>
+  </g>
+
+  <!-- 顶部香蕉片、可可碎与植物叶片 -->
+  <g fill="#F3D28F">
+    <ellipse cx="482" cy="252" rx="30" ry="20" transform="rotate(-16 482 252)"/>
+    <ellipse cx="534" cy="272" rx="26" ry="17" transform="rotate(12 534 272)"/>
+    <ellipse cx="444" cy="282" rx="24" ry="16" transform="rotate(10 444 282)"/>
+  </g>
+  <g fill="#E2B26A">
+    <ellipse cx="482" cy="252" rx="18" ry="11" transform="rotate(-16 482 252)"/>
+    <ellipse cx="534" cy="272" rx="15" ry="9" transform="rotate(12 534 272)"/>
+  </g>
+  <g fill="#7D7F4E">
+    <path d="M300 300c-24-34-58-40-86-20 20 32 52 40 86 20Z"/>
+    <path d="M310 296c0-38 26-60 60-58-2 34-24 54-60 58Z" fill="#8E9060"/>
+    <path d="M304 296c-26-22-40-50-34-82 30 18 42 44 34 82Z"/>
+  </g>
+  <g fill="none" stroke="#F4E7CF" stroke-width="4" stroke-linecap="round" opacity=".72">
+    <path d="M224 286c22-2 42 8 58 22M320 280c12-22 26-36 42-44"/>
+  </g>
+
+  <!-- 牛皮纸小吊牌：叶片图形（无文字） -->
+  <g transform="translate(626 438) rotate(10)">
+    <path d="M0 0l44 14-8 54-46-12Z" fill="#EBD3B2"/>
+    <circle cx="10" cy="14" r="5" fill="#FDF3E6" stroke="#87522D" stroke-width="3"/>
+    <path d="M20 40c8-16 20-22 34-20-4 16-16 24-34 20Z" fill="#7D7F4E"/>
+  </g>
+  <path d="M622 448c-18-10-22-30-12-46 16 8 22 24 12 46Z" fill="#7D7F4E"/>
+
+  <!-- 前景叶片 -->
+  <path d="M96 494c28-30 66-36 102-14-22 32-60 40-102 14Z" fill="#7D7F4E"/>
+  <g fill="#DE9954">
+    <ellipse cx="130" cy="440" rx="18" ry="10" transform="rotate(-26 130 440)"/>
+    <circle cx="690" cy="536" r="8"/><circle cx="108" cy="530" r="7"/>
+  </g>
+</svg>
