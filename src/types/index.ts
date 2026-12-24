@@ -42,11 +42,12 @@ export interface ProductSku {
   specLabel: string
   priceCents: number
   imageKey: ProductImageKey
-  /** 该 SKU 支持的全部履约方式（是否可卖、可寄只看 mock 配置） */
+  /** 该 SKU 支持的全部履约方式（以后端返回为准） */
   fulfillments: Fulfillment[]
-  /** 每单限购件数（演示规则） */
+  /** 每单限购件数（以后端返回为准） */
   maxPerOrder: number
   customizations: CustomizationOption[]
+  isActive?: boolean | null
 }
 
 export interface Product {
@@ -61,13 +62,14 @@ export interface Product {
   allergens: string[]
   storage: string
   shelfLife: string
-  /** 预订提前量（天），availabilityService 据此生成可预约时段 */
+  /** 预订提前量（天），由后端商品数据返回 */
   leadTimeDays: number
   badge?: string
   channels: Channel[]
   imageKey: ProductImageKey
   highlights: string[]
   demoNote?: string
+  isActive?: boolean | null
   skus: ProductSku[]
 }
 
@@ -138,13 +140,15 @@ export interface SlotQuery {
   regionId?: string
 }
 
+/**
+ * 本地展示用配送片区配置（仅 id/名称/说明）。
+ * 配送费、时段余量、优惠与总额均以 Quote / availability / Order 返回为准。
+ */
 export interface DeliveryRegion {
   id: string
   name: string
   shortName: string
   description: string
-  feeCents: number
-  capacityReduction: number
 }
 
 /* ----------------------------- 结算与报价 ----------------------------- */
@@ -161,7 +165,7 @@ export interface ContactInput {
 }
 
 export interface AddressInput {
-  /** 西安同城配送：演示片区 id 也保存在 draft.regionId */
+  /** 西安同城配送：片区 id 保存在 draft.regionId */
   regionId?: string
   province?: string
   city?: string
@@ -275,7 +279,7 @@ export interface OrderAmounts {
   shippingFeeCents: number
   shippingLabel: string
   discountCents: number
-  discountLabel: string | null
+  discountLabel?: string | null
   totalCents: number
 }
 
@@ -312,9 +316,16 @@ export interface Order {
   updatedAt: string
   paidAt?: string
   cancelledAt?: string
-  /** 首次打开预置的演示订单，仅用于查看不同状态 */
-  seed?: boolean
   clientRequestId?: string
+  /** 未支付订单的预占到期时间（UTC ISO） */
+  reservationExpiresAt?: string
+  /** customer：顾客取消；expired：超时未支付自动取消 */
+  cancelReason?: 'customer' | 'expired' | string
+  shippedAt?: string
+  completedAt?: string
+  /** 后台录入的发货物流信息 */
+  trackingCompany?: string
+  trackingNo?: string
 }
 
 export type OrderFilter = 'all' | 'unpaid' | 'active' | 'completed' | 'cancelled'
@@ -343,7 +354,7 @@ export interface CheckoutFormDraft {
   fulfillment: Fulfillment | ''
   contactName: string
   contactPhone: string
-  /** 西安同城配送：演示片区 id */
+  /** 西安同城配送：本地展示片区 id（near / south / north） */
   regionId: string
   localDetail: string
   /** 全国寄送地址 */

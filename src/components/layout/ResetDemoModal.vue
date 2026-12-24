@@ -3,7 +3,6 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { demoService, getErrorMessage } from '@/services'
 import { useCartStore } from '@/stores/cart'
-import { useChannelStore } from '@/stores/channel'
 import { useCheckoutStore } from '@/stores/checkout'
 import { useUiStore } from '@/stores/ui'
 import AppModal from '@/components/ui/AppModal.vue'
@@ -12,7 +11,6 @@ const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
 const cartStore = useCartStore()
-const channelStore = useChannelStore()
 const checkoutStore = useCheckoutStore()
 
 const resetting = ref(false)
@@ -24,16 +22,15 @@ async function confirmReset(): Promise<void> {
     await demoService.resetAll()
     cartStore.resetAll()
     checkoutStore.resetAll()
-    channelStore.resetChannel()
     ui.closeResetDialog()
-    ui.notify({ message: '演示数据已重置，已恢复预置演示订单', tone: 'success' })
+    ui.notify({ message: '本机购物袋与结算草稿已清理', tone: 'success' })
     if (route.path !== '/') {
       await router.push('/')
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   } catch (error) {
-    ui.notify({ message: getErrorMessage(error, '重置失败，请稍后再试'), tone: 'error' })
+    ui.notify({ message: getErrorMessage(error, '清理失败，请稍后再试'), tone: 'error' })
   } finally {
     resetting.value = false
   }
@@ -43,11 +40,11 @@ async function confirmReset(): Promise<void> {
 <template>
   <AppModal
     :open="ui.resetDialogOpen"
-    title="重置演示数据？"
-    description="将清空本机保存的购物袋、当前通道、结算草稿与全部模拟订单（包括你创建的订单），并恢复预置的演示订单。商品目录不会改变。"
-    confirm-label="确认重置"
-    cancel-label="暂不重置"
-    loading-label="正在重置…"
+    title="清理本机购物袋与草稿？"
+    description="将清空本机保存的两个通道购物袋与结算草稿；不会清除访客身份令牌，也不会删除服务端订单。商品目录与当前通道保持不变。"
+    confirm-label="确认清理"
+    cancel-label="暂不清理"
+    loading-label="正在清理…"
     tone="danger"
     icon="refresh"
     :loading="resetting"
@@ -55,9 +52,9 @@ async function confirmReset(): Promise<void> {
     @cancel="ui.closeResetDialog()"
   >
     <ul class="reset-list">
-      <li>当前通道将回到「西安鲜作」</li>
-      <li>两个通道的购物袋与结算草稿都会清空</li>
-      <li>订单恢复为 4 笔预置演示订单</li>
+      <li>两个通道的购物袋都会清空</li>
+      <li>两个通道的结算草稿都会清空</li>
+      <li>访客令牌与服务端订单保持不变</li>
     </ul>
   </AppModal>
 </template>

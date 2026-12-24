@@ -1,15 +1,24 @@
-# 素屿·暖焙 · 顾客端前端演示
+# 素屿·暖焙 · 顾客端前端
 
 > 植物之味·温暖如岛 · Vegan Bakery  
-> **前端演示 · 商品、价格、配送与产能为示例信息**
+> Vue 3 + Vite + TypeScript + Vue Router + Pinia · 已接入 FastAPI 后端
 
-本仓库是「素屿·暖焙」顾客端 H5 前端演示，使用 Vue 3 + Vite + TypeScript + Vue Router + Pinia 独立运行，不依赖后端、管理后台、真实微信支付、地图 SDK 或物流接口。
+本仓库是「素屿·暖焙」顾客端 H5 前端。商品目录、可预约时段、结算试算、订单创建/查询/取消与开发环境模拟支付均调用真实 FastAPI 接口；订单只保存在服务端，不再使用本地 mock 数据、预置演示订单或 localStorage 订单。
 
 ---
 
-## 一、启动与验证
+## 一、启动与联调
 
-环境：Node.js 20+（本项目在 Node 26 / npm 11 下验证），npm。
+### 前置条件
+
+- Node.js 20+（本项目在 Node 26 / npm 11 下验证）
+- 后端已运行在 `http://127.0.0.1:8000`，接口前缀 `/api/v1`（后端位于 `/home/Ethan/vegan-bakery-api`，本前端仓库不修改后端代码与 MySQL）
+
+### 环境变量与代理
+
+- `.env`：`VITE_API_BASE_URL=/api/v1`（示例见 `.env.example`）
+- `vite.config.ts`：开发服务器（`5173`）与 `vite preview`（`4173`）均将 `/api` 代理到 `http://127.0.0.1:8000`，因此浏览器同源请求 `/api/v1/...` 即可。
+- 部署 `dist/` 时请将 `/api` 反向代理到 FastAPI，并为 SPA 配置 history fallback（所有未知路径回退到 `index.html`）。
 
 ```bash
 cd vegan-bakery-web
@@ -17,7 +26,7 @@ npm install
 npm run dev        # 本地开发：http://127.0.0.1:5173
 npm run typecheck  # vue-tsc --noEmit
 npm run build      # 类型检查 + 生产构建到 dist/
-npm run preview    # 预览生产构建
+npm run preview    # 预览生产构建（http://127.0.0.1:4173）
 ```
 
 其他脚本：
@@ -28,19 +37,21 @@ npm run export:brand   # 由原始展示板重新导出网页品牌资产（需�
 
 ### 建议验收路径
 
-1. **首页** `/#products`：切换「西安鲜作 / 全国寄送」；西安通道 3 款鲜作，全国通道只有可可香蕉磅蛋糕；切到「鲜作蛋糕」可看到全国通道的空状态。刷新、切换后购物袋件数互不影响。
-2. **商品详情** `/products/berry-good-times`：填写生日牌/贺卡（实时剩余字数）、选择星星蜡烛（价差 +¥3 即时计入）、调整数量、加入购物袋；在全国通道直接打开该链接会提示仅西安通道上架。
-3. **购物袋抽屉**：头部购物袋按钮或商品详情反馈按钮打开；支持增减、删除、清空；支持遮罩、Esc 关闭与焦点循环。空袋不能结算。
+1. **首页** `/#products`：商品列表由 `GET /api/v1/products?channel=&category=` 返回；切换「西安鲜作 / 全国寄送」与分类；打开页面本身不会申请访客令牌。
+2. **商品详情** `/products/berry-good-times`：读取 `GET /api/v1/products/{slug}`；填写生日牌/贺卡、选择蜡烛、调整数量并加入购物袋；无效 slug 显示品牌化 404。
+3. **购物袋抽屉**：头部购物袋按钮打开；支持增减、删除、清空；空袋不能结算。
 4. **结算页** `/checkout`：
-   - 到店自取：演示门店信息、未来七天可取时段（过期 / 预订期未到 / 周一店休 / 已约满不可选）。
-   - 西安同城配送：切换演示片区会改变配送费与时隙容量，并重置已选时段。
-   - 全国寄送：省市区与详细地址、模拟运费、预计发货日（非到达日、不承诺固定到达日）。
-   - 手机号/地址/时段/协议错误就地提示；刷新或返回上一页后有效草稿保留；提交时阻断重复点击并再次校验。
-5. **订单** `/orders`：预置 4 笔「演示预置」订单（制作中、配送中、已完成、已取消/已退款）。新订单在详情页可「演示支付」（只改变支付字段）或「取消订单」（待支付订单可取消），刷新后状态保留。
-6. **重置演示数据**：页脚、我的订单页、移动端菜单均可打开确认弹窗；清空购物袋/草稿/通道/全部订单并恢复 4 笔预置订单。
-7. **404**：任意未知路由，或无效商品 slug、无效订单号，均有品牌化提示并可返回首页。
-
-> 浏览器验收已在 Chrome（Playwright 驱动）下完成：桌面 1440px 与手机 390px 的核心流程、键盘焦点、重复提交幂等、控制台无错误/警告、无横向溢出。仓库不包含测试脚本。
+   - 时段由 `GET /api/v1/availability/slots` 返回真实余量/状态（open/full/closed/expired）；到店自取、西安同城配送、全国寄送分别展示对应时段或预计发货日。
+   - 切换片区会重新查询时段并调用 `POST /api/v1/checkout/quote`；配送费、满减、优惠、总额、`issues` 全部以服务端 Quote 为准。
+   - 表单校验错误就地提示，并可接收后端 `ServiceError.field` 映射；刷新后草稿保留在本机。
+   - 提交时先重新试算，再携带 `clientRequestId` 调用 `POST /api/v1/orders`；只有创建成功才清空当前通道购物袋与草稿。同一份未完成提交重试复用同一个 `clientRequestId`，商品/时段/联系人/地址等内容改变后自动更换。
+5. **我的订单** `/orders`：调用 `GET /api/v1/orders`，仅返回当前访客令牌本人订单；新访客不会看到其他访客订单。订单不存在/非本人返回 404。
+6. **订单详情** `/orders/{orderNo}`：
+   - 展示服务端订单状态、`reservationExpiresAt` 预占到期提示、取消原因与后台返回的物流信息（`trackingCompany` / `trackingNo` / `shippedAt`）。
+   - 待支付订单可「取消订单」（`POST /orders/{orderNo}/cancel`），取消后立即释放预占。
+   - 开发环境显示「模拟支付」按钮（`POST /orders/{orderNo}/demo-pay`，调用后端模拟支付接口）；生产构建不显示模拟支付与重置入口。
+7. **清理本机购物袋与草稿**（仅开发环境显示）：页脚、我的订单页、移动端菜单可打开确认弹窗；只清空本机两个通道的购物袋与结算草稿，**不会清除访客令牌，也不会删除服务端订单**。
+8. **404**：未知路由、无效商品 slug、无效或不属于当前访客的订单号，均有品牌化提示并可返回首页。
 
 ---
 
@@ -62,7 +73,7 @@ npm run export:brand   # 由原始展示板重新导出网页品牌资产（需�
 | `src/assets/brand/logo-primary.png` | 928×674 | 展示板顶部完整主标志（主图形 + 字标 + 英文 + slogan），用于首页 Hero 品牌展示 |
 | `src/assets/brand/logo-mark.png` | 626×353 | 独立主图形（太阳、麦田山丘、小屋、发芽植物、飞鸟），用于桌面/手机页头、页脚、移动菜单组合标志；也是 favicon 的来源 |
 | `src/assets/brand/app-icon.png` | 394×384 | 展示板左下角圆角应用图标裁切，用于品牌故事区与品牌入口 |
-| `src/assets/brand/logo-square.png` | 512×512 | 独立主图形等比居中于同奶油底正方形（方形品牌图标） |
+| `src/assets/brand/logo-square.png` | 512×512 | 独立主图形等比居中于奶油底正方形（方形品牌图标） |
 | `public/favicon.ico`、`favicon-32.png`、`favicon-64.png`、`apple-touch-icon.png` | 多尺寸 | 由 `logo-mark.png` 生成的方形图标，替换旧 favicon |
 | `public/og-cover.png` | 1200×630 | 分享封面，完整主标志等比居中 |
 
@@ -72,9 +83,9 @@ npm run export:brand   # 由原始展示板重新导出网页品牌资产（需�
 
 ### 商品插画
 
-`src/assets/products/*.svg` 与 `src/assets/illustrations/ingredients.svg` 参考旧版构图，按新品牌色板（谷香棕、暖麦黄、自然绿、奶油白）重绘为统一的手作插画，不含任何旧品牌标识。
+`src/assets/products/*.svg` 与 `src/assets/illustrations/ingredients.svg` 按新品牌色板（谷香棕、暖麦黄、自然绿、奶油白）绘制为统一的手作插画，不含任何旧品牌标识。
 
-- 全部商品插画均为**演示占位**，未来替换真实商品摄影图时，只需在 `src/utils/assets.ts` 的 `PRODUCT_IMAGES` 中替换对应 `imageKey` 的导入（或改为图片 URL），并把 mock 中 SKU 的 `imageKey` 指向新键。
+- 全部商品插画均为**演示占位**，未来替换真实商品摄影图时，只需在 `src/utils/assets.ts` 的 `PRODUCT_IMAGES` 中替换对应 `imageKey` 的导入（或改为图片 URL）。
 - 原始参考图不参与 Vite 打包。
 
 ---
@@ -87,97 +98,85 @@ src/
   assets/products/         商品插画（演示占位）
   assets/illustrations/    品牌故事插画
   config/
-    brand.ts               品牌固定文案（品牌名、slogan、四项价值、故事）
-    commerce.ts            通道、履约、运费、满减、时段产能、演示门店、取消规则、省份与限制
-  data/mock/
-    products.ts            仅 service 读取的演示商品（SPU + SKU + 定制项）
-    seedOrders.ts          首次打开预置的 4 笔演示订单
+    brand.ts               品牌固定文案
+    commerce.ts            通道/履约展示文案、本地片区与门店展示配置（待 /checkout/options 后移除）、取消与预占说明
+    runtime.ts             SHOW_DEV_TOOLS（开发环境模拟支付/重置入口开关）
   domain/
     sku.ts                 定制项解析、字数/选项校验、价差、购物袋条目构建
-    orderStatus.ts         三个独立订单字段 → 单一展示状态
-    validation.ts          联系人/地址校验（页面与 service 共用）
+    orderStatus.ts         三个独立订单字段 → 单一展示状态、预占过期判断
+    validation.ts          联系人/地址表单校验（页面与 service 共用）
   services/
-    catalogService.ts      listProducts / getProduct
-    availabilityService.ts getSlots
-    checkoutService.ts     quote
-    orderService.ts        create / list / get / cancel / demoPay / resetDemoData
-    demoService.ts         resetAll
-    quoteEngine.ts         报价纯函数（service 内部使用）
-    slotsEngine.ts         时段与产能纯函数（service 内部使用）
-    storage.ts errors.ts simulate.ts
+    http.ts                统一 fetch、VITE_API_BASE_URL、后端错误结构 → ServiceError
+    authService.ts         懒创建访客令牌、持久化、并发合并、过期与 401 刷新重试
+    catalogService.ts      GET /products、GET /products/{slug}
+    availabilityService.ts GET /availability/slots
+    checkoutService.ts     POST /checkout/quote
+    orderService.ts        POST /orders、GET /orders、GET /orders/{orderNo}、cancel、demo-pay（开发）
+    demoService.ts         只清理本机购物袋与草稿
+    storage.ts             新版本机存储键、旧 demo.v1 清理
+    errors.ts              ServiceError 与后端错误码
   stores/
     channel.ts cart.ts checkout.ts ui.ts
-  components/
-    layout/    AppHeader、ChannelSwitcher、AnnouncementBar、AppFooter、ResetDemoModal
-    home/      HeroSection、ValueStrip、ChannelPanel、ProductCard、ProductList、DeliverySection、StorySection
-    product/   ProductCustomizer
-    cart/      CartDrawer、CartLineItem
-    checkout/  SlotPicker、CheckoutSummary
-    orders/    OrderCard
-    ui/        AppDrawer、AppModal、AppIcon、AppSpinner、EmptyState、ErrorState、ToastHost、QuantityStepper、NotFoundState
-  pages/       HomePage、ProductDetailPage、CheckoutPage、OrdersPage、OrderDetailPage、NotFoundPage
-  styles/      tokens.css（品牌变量）、base.css（基础样式与组件通用样式）
+  components/ · pages/ · styles/   现有品牌视觉与页面结构
 ```
 
-- 所有 SFC 使用 `<script setup lang="ts">`；未引入任何 UI / CSS 框架，也没有联网字体或远程图片。
-- **页面与 Pinia 不直接读取 `src/data/mock/*`**，只通过 `src/services` 获取数据；模拟延迟、错误码（`ServiceError.code / field`）与后端行为保持一致。
-- 配色与圆角：以 `#87522D / #DE9954 / #7D7F4E / #FCEEDC` 为核心变量，辅以同色系可可棕与麦芽色；弧形田野、太阳与小屋的圆润语言贯穿分区、卡片和装饰。
-- 金额统一以整数「分」存储与计算，展示使用 `src/utils/money.ts` 的 `formatMoney` / `formatPriceDelta` / `formatDiscount`。
+- 所有 SFC 使用 `<script setup lang="ts">`；未引入 UI / CSS 框架，也没有联网字体或远程图片。
+- 页面与 Pinia 只通过 `src/services` 获取数据，不再读取 `src/data/mock/*`（mock 商品、seedOrders、quoteEngine、slotsEngine、simulate 已移除）。
+- 配色与圆角：以 `#87522D / #DE9954 / #7D7F4E / #FCEEDC` 为核心变量，辅以同色系可可棕与麦芽色。
+- 金额统一以整数「分」存储与展示，展示使用 `src/utils/money.ts` 的 `formatMoney` / `formatPriceDelta` / `formatDiscount`。
 
 ---
 
-## 四、演示数据与规则（全部为 mock）
+## 四、前后端联动规则
 
-| 内容 | 位置 | 说明 |
+### 服务与接口
+
+| 服务 | 接口 | 说明 |
 | --- | --- | --- |
-| 商品、价格、配料、过敏原、储存、保质期、预订提前量、限购 | `src/data/mock/products.ts` | 演示信息；可可香蕉磅蛋糕标注「待真实寄样确认」 |
-| 是否可卖、可寄 | 商品 `channels` 与 SKU `fulfillments` | 鲜作 3 款仅 `local`；磅蛋糕仅 `express` |
-| 运费、满减、演示片区、时段与产能 | `src/config/commerce.ts` | 自取免运费；同城配送片区 ¥6 / ¥10 / ¥15；全国快递模拟运费 ¥12；满减规则与容量规则均为配置 |
-| 时段与剩余名额 | `src/services/slotsEngine.ts` | 含今天未来 7 天；确定性哈希产生余量与「已约满」；提前量不足、周一店休、周末不发货、过期均不可选 |
-| 演示门店、取消与退款规则 | `src/config/commerce.ts` | 虚构地址与占位电话，不对应真实门店或联系方式 |
-| 预置订单 | `src/data/mock/seedOrders.ts` | 4 笔带 `seed: true` 的演示订单，日期按首次打开当天生成 |
-| 支付、取消、退款 | `src/services/orderService.ts` | 纯前端模拟，不调用任何支付渠道；支付只修改 `paymentStatus` 并记录 `paidAt` |
+| `catalogService.listProducts` | `GET /api/v1/products?channel=&category=` | 公共接口，不申请访客令牌 |
+| `catalogService.getProduct` | `GET /api/v1/products/{slug}` | 公共接口；404 → `ServiceError('NOT_FOUND')` |
+| `availabilityService.getSlots` | `GET /api/v1/availability/slots?...` | 公共接口；余量/状态严格使用后端返回 |
+| `checkoutService.quote` | `POST /api/v1/checkout/quote` | 公共接口；价格/优惠/运费/总额/资格全部使用后端 Quote |
+| `orderService.create/list/get/cancel/demoPay` | `/api/v1/orders` 及子路径 | 全部携带 `Authorization: Bearer <guest token>` |
+| `authService` | `POST /api/v1/auth/guest` | 懒创建访客身份，订单接口需要时才调用；非订单公共接口不强制申请 |
 
-### 持久化（localStorage，前缀 `suyu-nuanbei.demo.v1`）
+### 访客令牌与错误处理
 
-- `.channel`：当前销售通道（默认 `local`）
-- `.cart`：两个通道分开的购物袋
-- `.checkoutDrafts`：两个通道分开的结算草稿
-- `.orders`：订单（首次访问 `orderService.list/get/create` 时写入预置订单）
+- 访客令牌（`customerId / token / tokenType / expiresAt`）持久化在 `localStorage` 键 `suyu-nuanbei.auth.v1.guestSession`。
+- 并发申请合并为同一个 Promise；令牌临近过期（30 秒内）或过期自动重新申请；订单接口收到 401 `UNAUTHORIZED` 时清除旧令牌、刷新并重试一次。
+- `http.ts` 统一解析后端 `{ code, message, field, details }` 并映射为 `ServiceError`（错误码含 `UNAUTHORIZED / FORBIDDEN / INVALID_TRANSITION / CONFLICT / METHOD_NOT_ALLOWED / INTERNAL_ERROR` 等，另加前端网络错误 `NETWORK_ERROR`）。请求失败直接报错，不回退 mock 或 localStorage。
+- 订单创建以 `(customerId, clientRequestId)` 幂等；前端为同一份未完成提交复用 `clientRequestId`，任何实质内容修改后更换；成功创建后才清空当前通道购物袋与草稿。
 
-「重置演示数据」会清除以上键并重新生成 4 笔预置演示订单，同时重置 Pinia 内存状态并回到首页。
+### 本机持久化（新版存储）
 
-金额单位全部为整数分。示例：莓好时光 ¥238 + 星星蜡烛 +¥3 × 2 件 = 商品小计 ¥482，西安鲜作满 ¥268 减 ¥20，自取免配送费，应付 ¥462。
+| 键 | 内容 | 重置时是否清除 |
+| --- | --- | --- |
+| `suyu-nuanbei.app.v2.channel` | 当前销售通道偏好 | 否 |
+| `suyu-nuanbei.app.v2.cart` | 两个通道分开的购物袋 | 是 |
+| `suyu-nuanbei.app.v2.checkoutDrafts` | 两个通道分开的结算草稿 | 是 |
+| `suyu-nuanbei.auth.v1.guestSession` | 访客 Bearer 令牌与到期时间 | **否** |
 
----
+- 应用启动时清理旧版 `suyu-nuanbei.demo.v1.*`（含旧 `.orders` 预置订单数据）。
+- 订单只存在服务端，不读取 `seedOrders`，不写入本地订单列表。
+- 开发环境「清理本机购物袋与草稿」只清除上表购物袋与草稿；生产构建不渲染模拟支付按钮与任何重置入口（`SHOW_DEV_TOOLS = import.meta.env.DEV`）。
 
-## 五、接入 FastAPI 时替换哪些文件
+### 价格、时段与本地展示配置
 
-页面、组件与 Pinia 只依赖 `src/services/index.ts` 暴露的接口和 `src/types/index.ts` 的类型，接入真实后端时不需要改页面结构。
+- 商品、SKU、定制项、价格：以 `/products` 返回为准。
+- 时段、容量、余量与状态：以 `/availability/slots` 返回为准。
+- 运费、满减、优惠、应付总额、资格校验：以 `/checkout/quote` 返回的 Quote 为准；创建订单时后端会再次校验并预占。
+- 订单金额、商品/定制快照、履约信息、取消规则、预占到期时间、物流字段：以 `/orders` 返回的 Order 为准。
+- **待后端提供 `GET /api/v1/checkout/options` 后移除本地配置**：`src/config/commerce.ts` 中的 `LOCAL_DELIVERY_REGIONS`（保留 `near` / `south` / `north` 区域 ID 与名称说明）与 `DEMO_STORE`（自取门店展示）目前仅作展示配置，不用于计算价格、优惠、运费、余量或总额；相关 TODO 已标注在代码中。
+- 取消与预占说明：提交订单后服务端预占所选时段与库存，默认预占 15 分钟（以订单详情 `reservationExpiresAt` 为准）；超时未支付自动取消并释放预占；待支付订单可主动取消并立即释放预占。
 
-| 文件 | 替换方式 |
-| --- | --- |
-| `src/services/catalogService.ts` | `listProducts` → `GET /products?channel=&category=`；`getProduct` → `GET /products/{slug}`（404 抛出 `ServiceError('NOT_FOUND')`） |
-| `src/services/availabilityService.ts` | `getSlots` → `GET /availability/slots?...`；slot 结构保持 `AvailabilitySlot`（含 `status / remaining / reason`） |
-| `src/services/checkoutService.ts` | `quote` → `POST /checkout/quote`；服务端重新计价并返回 `Quote`（含 `issues`、`eligible`、`totalCents` 等） |
-| `src/services/orderService.ts` | `create / list / get / cancel / demoPay` 分别接 `POST /orders`、`GET /orders`、`GET /orders/{orderNo}`、`POST /orders/{orderNo}/cancel`、`POST /orders/{orderNo}/demo-pay`；保留 `clientRequestId` 幂等键、三个独立状态字段与 `ServiceError` 结构 |
-| `src/services/demoService.ts` | 若正式环境不需要重置演示数据，可移除入口或改为后端测试数据接口 |
-| `src/services/quoteEngine.ts`、`slotsEngine.ts`、`simulate.ts`、`storage.ts` | 服务端接管规则与持久化后移除（`quoteEngine` / `slotsEngine` 可作为后端实现的规则参考）；`storage.ts` 不再保存业务数据，最多保留纯 UI 偏好 |
-| `src/data/mock/products.ts`、`seedOrders.ts` | 移到后端数据库 / 种子数据 |
-| `src/services/errors.ts` | 保留错误类与 `field` 字段映射约定；在适配层把 HTTP 4xx/5xx 转成 `ServiceError`，现有页面即可把错误落到对应表单项 |
-| `src/config/commerce.ts` | 前端仍可读取展示用文案（通道标签、履约说明等）；价格、运费、满减、容量、门店与取消规则以服务端返回为准，重复规则应从配置中删去 |
-
-接口约定建议：
-
-- 单位：所有金额均为整数分（cents）。
-- `Quote.issues[].field` 使用 `contactName / contactPhone / regionId / localDetail / province / city / district / expressDetail / slot / agreement / cart` 之一，与结算页字段映射一致。
-- 商品图片换成真实摄影图：更新 `src/utils/assets.ts` 的映射，或让后端返回 `imageUrl` 并扩展 `getProductImage`。
-- 部署 `dist/` 时请为 SPA 开启 history fallback（所有未知路径回退到 `index.html`），以支持直接刷新子路由。
+金额单位全部为整数分。示例：莓好时光 ¥238 + 星星蜡烛 +¥3 × 2 件 = 商品小计 ¥482，西安鲜作满 ¥268 减 ¥20，自取免配送费，应付 ¥462（与后端试算一致）。
 
 ---
 
-## 六、已知边界
+## 五、已知边界
 
-- 无真实登录、无真实支付、无真实库存/产能锁定、无真实地图与物流；所有「演示支付」「预计发货日」「剩余名额」均为前端模拟。
-- 订单状态中的「制作中 / 配送中 / 已发货 / 已完成」等预置状态仅用于展示不同组合，不会随时间自动流转。
+- 不接入真实微信登录 / 微信支付 / 短信 / 地图轨迹 / 物流查询；当前使用签名访客令牌，模拟支付仅在开发/测试环境且后端 `PAYMENT_MODE=mock` 时可用。
+- 后台流转产生的制作/履约/物流信息由后端管理员操作后体现在订单详情中；前端不设置制作或履约状态。
+- 订单列表/详情按访客令牌隔离；更换浏览器或清除访客令牌后会获得新的访客身份，无法再查看旧访客订单（后端按 404 处理）。
+- 商品与门店文案仍使用后端种子中的演示数据；真实支付、微信登录、公共配置 `/checkout/options`、地图与物流查询待后续接入。
 - 移动端横向滑动仅出现在日期选择器、抽屉等刻意设计的区域；页面本身无横向溢出。

@@ -1,18 +1,19 @@
 import type { CheckoutDraft, Quote } from '@/types'
 import { ServiceError } from './errors'
-import { buildQuote } from './quoteEngine'
-import { DELAYS, wait } from './simulate'
+import { httpRequest } from './http'
 
 /**
- * 结算报价服务：页面只把当前草稿交给 quote，由这里统一重新计价与校验资格。
- * 模拟后端行为：不信任前端传入的价格，只读取 skuId / 数量 / 定制内容。
+ * 结算报价服务：把当前草稿交给后端 /checkout/quote。
+ * 价格、优惠、运费、资格与总额全部以后端返回的 Quote 为准。
  */
 export const checkoutService = {
   async quote(draft: CheckoutDraft): Promise<Quote> {
-    await wait(DELAYS.quote)
     if (!draft || !draft.channel || !draft.fulfillment) {
       throw new ServiceError('VALIDATION_ERROR', '结算信息不完整，请刷新后重试')
     }
-    return buildQuote(draft, new Date())
+    return httpRequest<Quote>('/checkout/quote', {
+      method: 'POST',
+      body: draft,
+    })
   },
 }

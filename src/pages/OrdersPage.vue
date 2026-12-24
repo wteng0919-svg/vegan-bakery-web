@@ -6,6 +6,7 @@ import {
   getOrderDisplayStatus,
   matchesOrderFilter,
 } from '@/domain/orderStatus'
+import { SHOW_DEV_TOOLS } from '@/config/runtime'
 import { getErrorMessage, orderService } from '@/services'
 import { useUiStore } from '@/stores/ui'
 import type { Order, OrderFilter } from '@/types'
@@ -69,15 +70,15 @@ const emptyTitle = computed(() => {
 const emptyDescription = computed(() => {
   switch (activeFilter.value) {
     case 'unpaid':
-      return '目前没有待支付的订单。提交订单后，待支付订单会出现在这里，并可取消或进行演示支付。'
+      return '目前没有待支付的订单。提交订单后，待支付订单会出现在这里，可在预占到期前支付或取消。'
     case 'active':
       return '目前没有制作中、待自取、配送中或已发货的订单。'
     case 'completed':
-      return '还没有已完成的订单。首次打开时预置的已完成演示订单，可在「重置演示数据」后恢复。'
+      return '还没有已完成的订单。订单完成履约后会出现在这里。'
     case 'cancelled':
-      return '没有已取消的订单。待支付订单取消后会归入这里。'
+      return '没有已取消的订单。待支付订单取消或超时未支付后会自动归入这里。'
     default:
-      return '去挑一份植物烘焙，提交后会在这里查看订单状态、演示支付与取消。'
+      return '去挑一份植物烘焙，提交后会在这里查看订单状态与后续操作。'
   }
 })
 </script>
@@ -90,10 +91,10 @@ const emptyDescription = computed(() => {
           <p class="eyebrow">我的订单</p>
           <h1 class="page-title">我的订单</h1>
           <p class="page-desc">
-            无需登录，订单仅保存在本机浏览器（前端演示）。首次打开预置了 4 笔不同状态的演示订单，方便查看制作中、配送中、已完成与已取消状态。
+            订单保存在服务端，仅显示当前访客身份创建的订单；刷新或重新打开页面后仍可查看。待支付订单超时未支付会自动取消并释放预占。
           </p>
         </div>
-        <div class="orders-head__actions">
+        <div v-if="SHOW_DEV_TOOLS" class="orders-head__actions">
           <button
             type="button"
             class="btn btn--ghost"
@@ -101,7 +102,7 @@ const emptyDescription = computed(() => {
             @click="ui.openResetDialog()"
           >
             <AppIcon name="refresh" :size="16" />
-            <span>重置演示数据</span>
+            <span>清理本机草稿</span>
           </button>
         </div>
       </header>
@@ -109,7 +110,7 @@ const emptyDescription = computed(() => {
       <div class="notice orders-demo">
         <AppIcon name="info" :size="16" class="notice__icon" />
         <span>
-          <strong>前端演示：</strong>商品、价格、配送、产能与支付均为示例信息，不会真实扣款。订单状态由支付、制作、履约三个独立字段合成展示。
+          <strong>服务端订单：</strong>商品、金额、预占与订单状态均以服务端返回为准。订单状态由支付、制作、履约三个独立字段合成展示。
         </span>
       </div>
 
@@ -130,14 +131,14 @@ const emptyDescription = computed(() => {
           </button>
         </div>
         <p class="orders-toolbar__total" aria-live="polite">
-          共 {{ counts.all }} 笔模拟订单 · 当前显示 {{ filteredOrders.length }} 笔
+          共 {{ counts.all }} 笔订单 · 当前显示 {{ filteredOrders.length }} 笔
         </p>
       </div>
 
       <div v-if="loading" class="orders-list" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="skeleton orders-skeleton" />
       </div>
-      <p v-if="loading" class="sr-only" role="status">正在读取本机订单…</p>
+      <p v-if="loading" class="sr-only" role="status">正在读取订单…</p>
 
       <ErrorState
         v-else-if="error"

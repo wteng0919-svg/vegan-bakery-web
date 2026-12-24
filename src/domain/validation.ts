@@ -24,6 +24,7 @@ export function validateLocalDetail(value: string | undefined): string | null {
 }
 
 export function validateRegion(regionId: string | undefined): string | null {
+  // 本地片区 ID 仅作展示配置，提交时后端会再次校验；待 /checkout/options 提供后改为服务端配置
   if (!regionId) return '请选择演示配送片区'
   if (!getDeliveryRegion(regionId)) return '所选演示配送片区无效，请重新选择'
   return null

@@ -10,7 +10,7 @@ withDefaults(
   }>(),
   {
     title: '加载没有成功',
-    message: '可能是演示服务打了个盹，请再试一次。',
+    message: '服务暂时没有响应，请稍后再试。',
     retryLabel: '重新加载',
     compact: false,
   },

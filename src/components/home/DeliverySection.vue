@@ -16,12 +16,12 @@ const localFeatures: DeliveryFeature[] = [
   {
     icon: 'store',
     title: '到店自取',
-    text: '到素屿·暖焙 西安演示店，在预约时段取走新鲜手作。',
+    text: '到素屿·暖焙西安门店，在预约时段取走新鲜手作。',
   },
   {
     icon: 'scooter',
     title: '西安同城配送',
-    text: '按演示片区预约配送日期与时段，运费与余量随片区变化。',
+    text: '按配送片区预约配送日期与时段，运费与时段余量以服务端返回为准。',
   },
   {
     icon: 'calendar',
@@ -44,7 +44,7 @@ const expressFeatures: DeliveryFeature[] = [
   {
     icon: 'box',
     title: '待寄样确认',
-    text: '可可香蕉磅蛋糕为待真实寄样确认的演示商品，规则以正式上架为准。',
+    text: '常温烘焙好物支持预计发货日，具体商品与规则以服务端返回为准。',
   },
 ]
 
@@ -162,7 +162,7 @@ function choose(next: Channel): void {
 
         <p class="delivery-demo">
           <AppIcon name="info" :size="15" />
-          <span>前端演示：门店、片区、运费、时段与产能均为示例信息；不接入真实地图、物流或支付。</span>
+          <span>演示环境：门店与配送片区为展示配置；运费、优惠、时段余量与总额以服务端实时返回为准；不接入真实地图、物流或支付。</span>
         </p>
       </div>
     </div>

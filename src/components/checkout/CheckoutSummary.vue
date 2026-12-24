@@ -179,7 +179,7 @@ const showSkeleton = computed(() => props.loading && !props.quote)
       <div class="summary-total">
         <span class="summary-total__label">
           应付总额
-          <small>已含定制价差与配送费（演示）</small>
+          <small>服务端实时计算，已含定制价差与配送费</small>
         </span>
         <strong class="summary-total__value" data-testid="summary-total">
           {{ formatMoney(quote.totalCents) }}
@@ -205,7 +205,7 @@ const showSkeleton = computed(() => props.loading && !props.quote)
         </p>
         <p class="summary-submit__note">
           <AppIcon name="lock" :size="14" />
-          <span>前端演示：提交订单与后续支付均不会真实扣款，也不会锁定真实库存或产能。</span>
+          <span>提交订单后服务端将预占所选时段与库存；超时未支付将自动取消并释放预占。</span>
         </p>
       </div>
     </template>

@@ -102,7 +102,7 @@ const purchaseHint = computed(() => {
   if (inCartQuantity.value > 0) {
     return `购物袋已有 ${inCartQuantity.value} 件，每单限购 ${maxPerOrder.value} 件`
   }
-  return `每单限购 ${maxPerOrder.value} 件（演示规则）`
+  return `每单限购 ${maxPerOrder.value} 件`
 })
 
 const addButtonLabel = computed(() => {
@@ -330,7 +330,7 @@ watch(quantityMax, (max) => {
             <div class="detail-tags">
               <span class="badge badge--green">{{ channelStore.config.label }}</span>
               <span class="badge badge--wheat-soft">{{ CATEGORY_LABELS[product.category] }}</span>
-              <span class="badge badge--surface">演示商品</span>
+              <span class="badge badge--surface">商品详情</span>
             </div>
 
             <h1 class="detail-title">{{ product.name }}</h1>
@@ -353,7 +353,7 @@ watch(quantityMax, (max) => {
 
             <div class="detail-price-row">
               <div class="detail-price">
-                <span class="detail-price__label">演示价</span>
+                <span class="detail-price__label">商品价</span>
                 <strong data-testid="detail-price">{{ formatMoney(unitPriceCents) }}</strong>
               </div>
               <p v-if="deltaCents > 0" class="detail-price__breakdown">
@@ -421,7 +421,7 @@ watch(quantityMax, (max) => {
                 <span>
                   需提前 {{ product.leadTimeDays }} 天预订 · 支持
                   {{ selectedSku.fulfillments.map((item) => FULFILLMENTS[item].label).join(' / ') }}
-                  （演示）
+                  （以服务端可预约时段为准）
                 </span>
               </p>
 
@@ -469,7 +469,7 @@ watch(quantityMax, (max) => {
 
               <p class="purchase__demo">
                 <AppIcon name="lock" :size="14" />
-                <span>前端演示：加入购物袋不会扣款，库存与产能为示例数据。</span>
+                <span>加入购物袋不会占用库存或时段；提交订单后由服务端校验并预占。</span>
               </p>
             </div>
           </div>
@@ -508,7 +508,7 @@ watch(quantityMax, (max) => {
               </div>
               <div>
                 <dt>预订提前量</dt>
-                <dd>需提前 {{ product.leadTimeDays }} 天预订（演示规则）</dd>
+                <dd>需提前 {{ product.leadTimeDays }} 天预订（以服务端可预约时段为准）</dd>
               </div>
             </dl>
             <p class="info-card__foot">以上均为演示信息，不构成真实保质期或储存承诺。</p>
@@ -535,7 +535,7 @@ watch(quantityMax, (max) => {
               <span>{{ DEMO_STORE.name }} · {{ DEMO_STORE.address }}</span>
             </p>
             <p v-if="selectedSku.fulfillments.includes('express')" class="info-card__foot">
-              {{ EXPRESS_SCOPE_TEXT }}。所选日期为预计发货日，不是到达日期，不承诺固定到达时间（演示）。
+              {{ EXPRESS_SCOPE_TEXT }}。所选日期为预计发货日，不是到达日期，不承诺固定到达时间。
             </p>
             <p class="info-card__foot">
               该商品只在「{{ product.channels.map((item) => CHANNELS[item].label).join(' / ') }}」通道上架。

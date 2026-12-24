@@ -87,7 +87,7 @@ function onQuantityChange(quantity: number): void {
       </div>
 
       <p v-if="item.quantity >= item.maxPerOrder" class="cart-line__limit">
-        已达每单限购 {{ item.maxPerOrder }} 件（演示规则）
+        已达每单限购 {{ item.maxPerOrder }} 件
       </p>
     </div>
   </li>

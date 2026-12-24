@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { BRAND } from '@/config/brand'
 import { CHANNEL_ORDER, CHANNELS } from '@/config/commerce'
+import { SHOW_DEV_TOOLS } from '@/config/runtime'
 import { BRAND_ASSETS } from '@/utils/assets'
 import { useChannelStore } from '@/stores/channel'
 import { useUiStore } from '@/stores/ui'
@@ -147,18 +148,19 @@ async function goProducts(): Promise<void> {
         </div>
 
         <div class="footer-col footer-col--demo">
-          <h3 class="footer-col__title">演示说明</h3>
+          <h3 class="footer-col__title">服务说明</h3>
           <p class="footer-col__text">
-            这里是素屿·暖焙顾客端前端演示，不接入真实支付、地图或物流。所有商品、价格、配送、时段与产能均为示例信息，不构成真实营业承诺。
+            顾客端已接入素屿·暖焙服务：商品、可预约时段、结算报价与订单均由服务端返回并保存。目前不接入真实微信支付、地图或物流，不构成真实营业承诺。
           </p>
           <button
+            v-if="SHOW_DEV_TOOLS"
             type="button"
             class="btn footer-reset"
             data-testid="reset-demo-footer"
             @click="ui.openResetDialog()"
           >
             <AppIcon name="refresh" :size="16" />
-            <span>重置演示数据</span>
+            <span>清理本机购物袋与草稿</span>
           </button>
         </div>
       </div>
@@ -167,7 +169,7 @@ async function goProducts(): Promise<void> {
         <p class="footer-bottom__copy">
           © {{ year }} {{ BRAND.name }} · {{ BRAND.english }} · {{ BRAND.slogan }}
         </p>
-        <p class="footer-bottom__note">前端演示 · 不构成真实销售、支付或配送承诺</p>
+        <p class="footer-bottom__note">演示环境 · 不构成真实销售、支付或配送承诺</p>
       </div>
     </div>
   </footer>

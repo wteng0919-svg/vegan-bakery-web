@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { BRAND } from '@/config/brand'
+import { SHOW_DEV_TOOLS } from '@/config/runtime'
 import { BRAND_ASSETS } from '@/utils/assets'
 import { useCartStore } from '@/stores/cart'
 import { useChannelStore } from '@/stores/channel'
@@ -205,7 +206,7 @@ watch(channel, () => {
             <span class="mobile-link__icon"><AppIcon name="note" :size="20" /></span>
             <span class="mobile-link__text">
               <strong>我的订单</strong>
-              <small>查看模拟订单与演示支付</small>
+              <small>查看订单状态与详情</small>
             </span>
             <span class="mobile-link__count" aria-hidden="true">订单</span>
             <AppIcon name="chevron-right" :size="18" class="mobile-link__arrow" />
@@ -225,9 +226,14 @@ watch(channel, () => {
           <p class="mobile-menu__channel-hint">两个通道的商品与购物袋相互独立，切换后列表、件数与结算同步变化。</p>
         </div>
 
-        <button type="button" class="btn btn--ghost btn--block" @click="openResetFromMenu">
+        <button
+          v-if="SHOW_DEV_TOOLS"
+          type="button"
+          class="btn btn--ghost btn--block"
+          @click="openResetFromMenu"
+        >
           <AppIcon name="refresh" :size="17" />
-          <span>重置演示数据</span>
+          <span>清理本机购物袋与草稿</span>
         </button>
         <p class="mobile-menu__demo">{{ BRAND.demoNotice }}</p>
       </div>

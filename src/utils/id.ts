@@ -9,13 +9,3 @@ export function createId(prefix = 'id'): string {
 export function createRequestId(): string {
   return createId('req')
 }
-
-const ORDER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
-export function randomOrderSuffix(length = 4): string {
-  let out = ''
-  for (let i = 0; i < length; i += 1) {
-    out += ORDER_ALPHABET[Math.floor(Math.random() * ORDER_ALPHABET.length)]
-  }
-  return out
-}

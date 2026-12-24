@@ -4,14 +4,14 @@ import { RouterLink, useRouter } from 'vue-router'
 import { BRAND } from '@/config/brand'
 import {
   CANCEL_POLICY,
-  CAPACITY_RULES,
   CHANNELS,
   DEMO_STORE,
   EXPRESS_PROVINCES,
   EXPRESS_SCOPE_TEXT,
   FULFILLMENTS,
   LIMITS,
-  PRICING_RULES,
+  LOCAL_DELIVERY_REGIONS,
+  SLOT_QUERY_WINDOW_DAYS,
   getDeliveryRegion,
 } from '@/config/commerce'
 import {
@@ -79,9 +79,6 @@ const allowedFulfillments = computed(() =>
 const region = computed(() =>
   fulfillment.value === 'local_delivery' ? getDeliveryRegion(draft.value.regionId) : undefined,
 )
-const regionCapacity = computed(() =>
-  Math.max(1, CAPACITY_RULES.baseCapacity.local_delivery - (region.value?.capacityReduction ?? 0)),
-)
 const contactLabel = computed(() => {
   if (fulfillment.value === 'express') return '收件人'
   if (fulfillment.value === 'local_delivery') return '收货人'
@@ -112,7 +109,7 @@ async function loadSlots(): Promise<void> {
       skuIds: skuIds.value,
       fulfillment: fulfillment.value,
       from: today,
-      to: addDaysKey(today, CAPACITY_RULES.windowDays - 1),
+      to: addDaysKey(today, SLOT_QUERY_WINDOW_DAYS - 1),
       regionId: fulfillment.value === 'local_delivery' ? draft.value.regionId : undefined,
     })
     if (seq !== slotsSeq) return
@@ -141,7 +138,11 @@ const touched = ref<Record<string, boolean>>({})
 const serverErrors = ref<FieldErrors>({})
 const submitAttempted = ref(false)
 const submitting = ref(false)
-const requestToken = ref('')
+/**
+ * 未完成提交的幂等键：同一份内容重试时复用同一个 clientRequestId；
+ * 商品、时段、联系人、地址、履约方式、协议等任何提交内容变化后更换。
+ */
+const pendingRequest = ref<{ id: string; signature: string } | null>(null)
 
 function markTouched(field: string): void {
   if (!touched.value[field]) touched.value = { ...touched.value, [field]: true }
@@ -191,7 +192,7 @@ function computeErrors(): FieldErrors {
     errors.slot = fulfillment.value === 'express' ? '请选择预计发货日期' : '请选择预约日期与时段'
   }
   if (!current.agreementAccepted) {
-    errors.agreement = '请先阅读并勾选同意演示下单说明'
+    errors.agreement = '请先阅读并勾选同意下单说明'
   }
   return errors
 }
@@ -229,7 +230,7 @@ const quoteSlotIssue = computed(
 )
 const slotError = computed(() => displayErrors.value.slot || quoteSlotIssue.value)
 
-function buildDraft(includeRequestId = false): CheckoutDraft {
+function buildDraft(): CheckoutDraft {
   const current = draft.value
   const currentFulfillment = fulfillment.value
   const payload: CheckoutDraft = {
@@ -256,18 +257,50 @@ function buildDraft(includeRequestId = false): CheckoutDraft {
           : {},
     agreementAccepted: current.agreementAccepted,
   }
-  if (includeRequestId && requestToken.value) {
-    payload.clientRequestId = requestToken.value
-  }
   return payload
 }
+
+/** 规范化提交内容用于生成幂等签名（不包含 clientRequestId 本身） */
+function submissionSignature(payload: CheckoutDraft): string {
+  const sortedCustomizations = (customizations: Record<string, string> | undefined) =>
+    Object.keys(customizations ?? {})
+      .sort()
+      .map((key) => [key, customizations?.[key] ?? ''])
+  return JSON.stringify({
+    channel: payload.channel,
+    fulfillment: payload.fulfillment,
+    items: payload.items
+      .map((item) => ({
+        skuId: item.skuId,
+        quantity: item.quantity,
+        customizations: sortedCustomizations(item.customizations),
+      }))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    slotId: payload.slotId ?? null,
+    regionId: payload.regionId ?? null,
+    contact: {
+      name: payload.contact?.name ?? '',
+      phone: payload.contact?.phone ?? '',
+    },
+    address: {
+      regionId: payload.address?.regionId ?? null,
+      province: payload.address?.province ?? null,
+      city: payload.address?.city ?? null,
+      district: payload.address?.district ?? null,
+      detail: payload.address?.detail ?? null,
+    },
+    agreementAccepted: payload.agreementAccepted === true,
+  })
+}
+
+const currentSubmissionSignature = computed(() => submissionSignature(buildDraft()))
 
 async function refreshQuote(): Promise<void> {
   const seq = (quoteSeq += 1)
   quoteLoading.value = true
   quoteError.value = null
   try {
-    const result = await checkoutService.quote(buildDraft(false))
+    const result = await checkoutService.quote(buildDraft())
     if (seq !== quoteSeq) return
     quote.value = result
   } catch (err) {
@@ -319,10 +352,16 @@ watch(
     touched.value = {}
     serverErrors.value = {}
     submitAttempted.value = false
-    requestToken.value = ''
+    pendingRequest.value = null
     slotStaleNotice.value = false
   },
 )
+
+watch(currentSubmissionSignature, (nextSignature) => {
+  if (pendingRequest.value && pendingRequest.value.signature !== nextSignature) {
+    pendingRequest.value = null
+  }
+})
 
 /* ------------------------------ 交互处理 ------------------------------ */
 const FIELD_IDS: Record<string, string> = {
@@ -359,7 +398,7 @@ function resetDraftErrors(): void {
   touched.value = {}
   serverErrors.value = {}
   submitAttempted.value = false
-  requestToken.value = ''
+  pendingRequest.value = null
 }
 
 function onContactNameInput(event: Event): void {
@@ -471,7 +510,7 @@ const disabledReason = computed(() => {
   if (!validQuote.value || quoteLoading.value) return '正在核对商品、时段与金额…'
   const errors = liveErrors.value
   if (errors.contactName || errors.contactPhone) return '请先完善联系人姓名与手机号'
-  if (errors.regionId) return '请选择有效的演示配送片区'
+  if (errors.regionId) return '请选择有效的配送片区'
   if (errors.localDetail || errors.expressDetail || errors.province || errors.city || errors.district) {
     return '请完善配送 / 收件地址（详细地址至少 5 个字）'
   }
@@ -482,7 +521,7 @@ const disabledReason = computed(() => {
   const blocking = validQuote.value.issues.find((issue) => issue.code !== 'SLOT_REQUIRED')
   if (blocking) return blocking.message
   if (!validQuote.value.eligible) return '订单暂不满足提交条件，请检查购物袋与时段'
-  if (errors.agreement || !draft.value.agreementAccepted) return '请阅读并勾选同意演示下单说明'
+  if (errors.agreement || !draft.value.agreementAccepted) return '请阅读并勾选同意下单说明'
   return ''
 })
 
@@ -540,11 +579,18 @@ async function handleSubmit(): Promise<void> {
   submitting.value = true
 
   try {
-    if (!requestToken.value) requestToken.value = createRequestId()
-    const payload = buildDraft(true)
+    const basePayload = buildDraft()
+    const signature = submissionSignature(basePayload)
+    if (!pendingRequest.value || pendingRequest.value.signature !== signature) {
+      pendingRequest.value = { id: createRequestId(), signature }
+    }
+    const payload: CheckoutDraft = {
+      ...basePayload,
+      clientRequestId: pendingRequest.value.id,
+    }
 
     // 提交时再次调用报价，确认价格、时段与资格仍然有效
-    const freshQuote = await checkoutService.quote(payload)
+    const freshQuote = await checkoutService.quote(basePayload)
     quote.value = freshQuote
     if (!freshQuote.eligible || freshQuote.issues.length > 0) {
       applyQuoteIssues(freshQuote)
@@ -559,17 +605,17 @@ async function handleSubmit(): Promise<void> {
       return
     }
 
-    // 创建订单（service 内部会再次校验，并用 clientRequestId 防止重复下单）
+    // 创建订单（后端再次校验、预占并基于 clientRequestId 幂等）
     const order = await orderService.create(payload)
 
-    // 只清空当前通道的购物袋与草稿
+    // 只有在服务端成功创建订单后，才清空当前通道的购物袋与草稿
     cartStore.clearCurrent()
     checkoutStore.resetDraft(channel.value)
-    requestToken.value = ''
+    pendingRequest.value = null
     submitAttempted.value = false
     touched.value = {}
     serverErrors.value = {}
-    ui.notify({ message: '下单成功（演示），未产生真实扣款', tone: 'success' })
+    ui.notify({ message: '订单已提交，请在预占到期前完成支付', tone: 'success' })
     await router.push({ name: 'order-detail', params: { orderNo: order.orderNo } })
   } catch (err) {
     if (isServiceError(err)) {
@@ -623,7 +669,7 @@ async function goShop(): Promise<void> {
           <p class="eyebrow">确认订单</p>
           <h1 class="page-title">确认你的心意</h1>
           <p class="page-desc">
-            核对商品与定制内容，填写联系与履约信息。返回上一页或刷新后，已填写的有效草稿会保留在本机；本页不会真实扣款。
+            核对商品与定制内容，填写联系与履约信息。返回上一页或刷新后，已填写的有效草稿会保留在本机；提交订单后服务端会预占时段与库存，超时未支付将自动取消并释放预占。
           </p>
         </div>
         <ol class="checkout-steps" aria-label="下单步骤">
@@ -682,7 +728,7 @@ async function goShop(): Promise<void> {
                       fulfillment === 'pickup'
                         ? '到店取餐时用于核对预约信息'
                         : fulfillment === 'express'
-                          ? '用于快递面单与演示联系'
+                          ? '用于快递面单与联系'
                           : '配送到达前用于联系'
                     }}
                   </p>
@@ -751,7 +797,7 @@ async function goShop(): Promise<void> {
                   <span>{{ fieldErrors.contactPhone }}</span>
                 </p>
                 <p v-else id="checkout-phone-hint" class="field__hint">
-                  仅用于本次演示下单，不会真实发送短信或拨打。
+                  仅用于本次下单联系，不会发送短信或拨打。
                 </p>
               </div>
             </div>
@@ -832,7 +878,7 @@ async function goShop(): Promise<void> {
               </dl>
               <p class="store-card__note">
                 <AppIcon name="info" :size="14" />
-                <span>以上为虚构的演示门店信息，非真实营业地址与联系方式；到店自取免配送费。</span>
+                <span>以上为演示门店展示配置（待后端提供 /checkout/options 后移除本地配置）；到店自取免配送费。</span>
               </p>
             </div>
 
@@ -856,11 +902,11 @@ async function goShop(): Promise<void> {
                       @blur="onBlurField('regionId')"
                     >
                       <option
-                        v-for="item in PRICING_RULES.localDeliveryRegions"
+                        v-for="item in LOCAL_DELIVERY_REGIONS"
                         :key="item.id"
                         :value="item.id"
                       >
-                        {{ item.name }} · 配送费 {{ formatMoney(item.feeCents) }}
+                        {{ item.name }}
                       </option>
                     </select>
                     <AppIcon name="chevron-down" :size="18" class="select-wrap__arrow" />
@@ -870,7 +916,7 @@ async function goShop(): Promise<void> {
                     <span>{{ fieldErrors.regionId }}</span>
                   </p>
                   <p id="checkout-region-hint" class="field__hint">
-                    {{ region?.description }}。当前片区每时段基础名额 {{ regionCapacity }} 位（前端模拟）；切换片区会同步更新运费与时段余量。
+                    {{ region?.description }}。配送费、优惠与时段余量均以服务端试算和时段查询结果为准。<!-- TODO(backend): 待后端提供 /checkout/options 后移除本地片区配置 -->
                   </p>
                 </div>
 
@@ -913,8 +959,7 @@ async function goShop(): Promise<void> {
               <div class="notice notice--green express-banner">
                 <AppIcon name="truck" :size="17" class="notice__icon" />
                 <span>
-                  <strong>{{ EXPRESS_SCOPE_TEXT }}</strong>。模拟运费
-                  {{ formatMoney(PRICING_RULES.expressShippingFeeCents) }}；预计发货日期在下方选择，不承诺固定到达日。
+                  <strong>{{ EXPRESS_SCOPE_TEXT }}</strong>。运费与优惠以右侧服务端实时试算为准；预计发货日期在下方选择，不承诺固定到达日。
                 </span>
               </div>
               <div class="form-grid address-grid">
@@ -1013,7 +1058,7 @@ async function goShop(): Promise<void> {
                     <span>{{ fieldErrors.expressDetail }}</span>
                   </p>
                   <p v-else class="field__hint">
-                    详细地址 5–100 个字。全国寄送只演示常温好物，不提供冷链，也不承诺到达日期。
+                    详细地址 5–100 个字。全国寄送仅提供常温好物，不提供冷链，也不承诺到达日期。
                   </p>
                 </div>
               </div>
@@ -1028,7 +1073,7 @@ async function goShop(): Promise<void> {
                 <div>
                   <h2 id="slot-title" class="checkout-card__title">{{ fulfillmentConfig.scheduleTitle }}</h2>
                   <p class="checkout-card__sub">
-                    {{ fulfillmentConfig.scheduleHint }} 当前展示含今天在内的未来七天（演示）。
+                    {{ fulfillmentConfig.scheduleHint }} 当前查询未来七天的可预约时段，余量与状态以服务端返回为准。
                   </p>
                 </div>
               </div>
@@ -1055,7 +1100,7 @@ async function goShop(): Promise<void> {
                 <span class="step-num" aria-hidden="true">04</span>
                 <div>
                   <h2 id="confirm-title" class="checkout-card__title">确认与说明</h2>
-                  <p class="checkout-card__sub">勾选同意后才能提交演示订单</p>
+                  <p class="checkout-card__sub">勾选同意后才能提交订单</p>
                 </div>
               </div>
             </header>
@@ -1073,7 +1118,7 @@ async function goShop(): Promise<void> {
                 />
                 <span class="checkbox__box" aria-hidden="true" />
                 <span class="checkbox__text">
-                  我已阅读并同意<strong>《演示下单说明》</strong>：商品、价格、配送、时段与产能均为示例信息；本页提交订单与后续支付均不会真实扣款，也不会真实锁定库存或产能。
+                  我已阅读并同意<strong>《下单说明》</strong>：商品、金额与可预约时段以服务端返回为准；提交订单后服务端会预占所选时段与商品库存，请在预占到期前完成支付，超时未支付订单将自动取消并释放预占。
                 </span>
               </label>
               <p
@@ -1083,10 +1128,10 @@ async function goShop(): Promise<void> {
                 role="status"
               >
                 <AppIcon name="circle-alert" :size="14" />
-                <span>{{ fieldErrors.agreement || '请阅读并勾选同意演示下单说明后再提交订单' }}</span>
+                <span>{{ fieldErrors.agreement || '请阅读并勾选同意下单说明后再提交订单' }}</span>
               </p>
               <p v-else id="checkout-agreement-hint" class="field__hint agreement-box__hint">
-                已勾选，核对无误后即可提交演示订单。
+                已勾选，核对无误后即可提交订单。
               </p>
             </div>
 
@@ -1118,7 +1163,7 @@ async function goShop(): Promise<void> {
           />
           <p class="checkout-aside__brand">
             <AppIcon name="leaf" :size="15" />
-            <span>{{ BRAND.name }} · {{ BRAND.slogan }} · 前端演示，不会真实扣款</span>
+            <span>{{ BRAND.name }} · {{ BRAND.slogan }} · 订单与金额由服务端结算与保存</span>
           </p>
         </div>
       </div>

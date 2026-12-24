@@ -1,16 +1,14 @@
 import { FULFILLMENTS } from '@/config/commerce'
 import type { AvailabilitySlot, SlotQuery } from '@/types'
 import { ServiceError } from './errors'
-import { DELAYS, wait } from './simulate'
-import { generateSlotsSync } from './slotsEngine'
+import { httpRequest } from './http'
 
 /**
- * 产能 / 时段服务（前端模拟，不锁定真实名额）。
- * 返回未来区间内每一天的时段、容量、剩余名额与不可选原因。
+ * 产能 / 时段服务：读取后端真实可预约时段、容量与余量。
+ * 前端不再生成或模拟任何名额。
  */
 export const availabilityService = {
   async getSlots(params: SlotQuery): Promise<AvailabilitySlot[]> {
-    await wait(DELAYS.slots)
     if (!params || !Array.isArray(params.skuIds) || !params.fulfillment) {
       throw new ServiceError('VALIDATION_ERROR', '时段查询参数不完整')
     }
@@ -20,15 +18,18 @@ export const availabilityService = {
     if (params.from && params.to && params.from > params.to) {
       throw new ServiceError('VALIDATION_ERROR', '日期区间无效')
     }
-    return generateSlotsSync(
-      {
-        ...params,
-        skuIds: [...params.skuIds],
-        // 页面不传区间时，默认展示含今天在内的未来 N 天
+    const slots = await httpRequest<AvailabilitySlot[]>('/availability/slots', {
+      query: {
+        fulfillment: params.fulfillment,
+        skuIds: params.skuIds,
         from: params.from,
         to: params.to,
+        regionId: params.regionId,
       },
-      new Date(),
-    )
+    })
+    if (!Array.isArray(slots)) {
+      throw new ServiceError('UNKNOWN', '时段数据格式异常，请稍后再试')
+    }
+    return slots
   },
 }

@@ -6,6 +6,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import ResetDemoModal from '@/components/layout/ResetDemoModal.vue'
 import CartDrawer from '@/components/cart/CartDrawer.vue'
 import ToastHost from '@/components/ui/ToastHost.vue'
+import { SHOW_DEV_TOOLS } from '@/config/runtime'
 
 const route = useRoute()
 </script>
@@ -25,6 +26,6 @@ const route = useRoute()
 
   <AppFooter />
   <CartDrawer />
-  <ResetDemoModal />
+  <ResetDemoModal v-if="SHOW_DEV_TOOLS" />
   <ToastHost />
 </template>

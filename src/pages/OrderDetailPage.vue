@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { BRAND } from '@/config/brand'
 import { CHANNELS, FULFILLMENTS } from '@/config/commerce'
+import { SHOW_DEV_TOOLS } from '@/config/runtime'
 import {
   canCancelOrder,
   canPayOrder,
@@ -10,6 +11,7 @@ import {
   getOrderDisplayStatus,
   getPaymentLabel,
   getProductionLabel,
+  isReservationExpired,
 } from '@/domain/orderStatus'
 import { getErrorMessage, isServiceError, orderService } from '@/services'
 import { useUiStore } from '@/stores/ui'
@@ -88,7 +90,19 @@ watch(
 
 const display = computed(() => (order.value ? getOrderDisplayStatus(order.value) : null))
 const canPay = computed(() => !!order.value && canPayOrder(order.value))
+const showDemoPay = computed(() => SHOW_DEV_TOOLS && canPay.value)
 const canCancel = computed(() => !!order.value && canCancelOrder(order.value))
+const reservationExpired = computed(() => (order.value ? isReservationExpired(order.value) : false))
+const reservationNote = computed(() => {
+  const current = order.value
+  if (!current || !current.reservationExpiresAt) return ''
+  if (current.paymentStatus !== 'unpaid' || current.fulfillmentStatus === 'cancelled') return ''
+  const expiresText = formatDateTime(current.reservationExpiresAt)
+  if (reservationExpired.value) {
+    return `预占已于 ${expiresText} 到期；超时未支付订单将自动取消并释放名额与库存，请刷新查看最新状态。`
+  }
+  return `服务端已为你预占所选时段与库存，请在 ${expiresText} 前完成支付；超时未支付将自动取消并释放预占。`
+})
 const channelLabel = computed(() => (order.value ? CHANNELS[order.value.channel].label : ''))
 const totalQuantity = computed(() =>
   order.value ? order.value.items.reduce((sum, line) => sum + line.quantity, 0) : 0,
@@ -108,7 +122,7 @@ const fulfilRows = computed<InfoRow[]>(() => {
     { icon: FULFILLMENTS[current.fulfillment].icon, label: '履约方式', value: info.label },
   ]
   if (current.fulfillment === 'pickup') {
-    if (info.storeName) rows.push({ icon: 'store', label: '演示门店', value: info.storeName })
+    if (info.storeName) rows.push({ icon: 'store', label: '门店', value: info.storeName })
     if (info.storeAddress) rows.push({ icon: 'pin', label: '门店地址', value: info.storeAddress })
     if (info.dateLabel) {
       rows.push({
@@ -118,7 +132,7 @@ const fulfilRows = computed<InfoRow[]>(() => {
       })
     }
   } else if (current.fulfillment === 'local_delivery') {
-    if (info.regionName) rows.push({ icon: 'pin', label: '演示片区', value: info.regionName })
+    if (info.regionName) rows.push({ icon: 'pin', label: '配送片区', value: info.regionName })
     if (info.dateLabel) {
       rows.push({
         icon: 'calendar',
@@ -137,6 +151,15 @@ const fulfilRows = computed<InfoRow[]>(() => {
     }
     if (info.shipNote) rows.push({ icon: 'info', label: '寄送说明', value: info.shipNote })
     if (info.addressText) rows.push({ icon: 'pin', label: '收件地址', value: info.addressText })
+    if (current.trackingCompany) {
+      rows.push({ icon: 'truck', label: '物流公司', value: current.trackingCompany })
+    }
+    if (current.trackingNo) {
+      rows.push({ icon: 'note', label: '快递单号', value: current.trackingNo })
+    }
+    if (current.shippedAt) {
+      rows.push({ icon: 'clock', label: '发货时间', value: formatDateTime(current.shippedAt) })
+    }
   }
   return rows
 })
@@ -146,7 +169,7 @@ const contactRows = computed<InfoRow[]>(() => {
   if (!current) return []
   return [
     { icon: 'user', label: contactLabel.value, value: current.contact.name },
-    { icon: 'phone', label: '手机号（演示）', value: current.contact.phone },
+    { icon: 'phone', label: '手机号', value: current.contact.phone },
   ]
 })
 
@@ -155,20 +178,22 @@ const steps = computed<StatusStep[]>(() => {
   if (!current) return []
 
   /* 支付 */
-  let paymentHint = '尚未支付 · 演示支付不会真实扣款'
+  let paymentHint = current.reservationExpiresAt
+    ? `尚未支付；请在 ${formatDateTime(current.reservationExpiresAt)} 预占到期前完成支付`
+    : '尚未支付'
   let paymentState: StatusStep['state'] = 'active'
   if (current.paymentStatus === 'paid') {
     paymentHint = current.paidAt
-      ? `演示支付于 ${formatDateTime(current.paidAt)} 完成，未真实扣款`
-      : '演示支付已完成，未真实扣款'
+      ? `支付于 ${formatDateTime(current.paidAt)} 完成`
+      : '支付已完成'
     paymentState = 'done'
   } else if (current.paymentStatus === 'refunding') {
-    paymentHint = '演示退款处理中，不会真实扣款'
+    paymentHint = '支付款项在订单关闭后到账，退款处理中'
   } else if (current.paymentStatus === 'refunded') {
-    paymentHint = '订单已取消，演示退款已完成，未真实扣款'
+    paymentHint = '订单已关闭，支付款项已退回'
     paymentState = 'muted'
   } else if (current.fulfillmentStatus === 'cancelled') {
-    paymentHint = '订单已取消，无需支付'
+    paymentHint = current.cancelReason === 'expired' ? '订单超时未支付，已自动取消' : '订单已取消，无需支付'
     paymentState = 'muted'
   }
 
@@ -222,17 +247,21 @@ const steps = computed<StatusStep[]>(() => {
         current.paymentStatus === 'paid' && current.productionStatus === 'ready' ? 'active' : 'todo'
       break
     case 'ready_for_pickup':
-      fulfilmentHint = '商品已备好，请在预约时段到演示门店自取'
+      fulfilmentHint = '商品已备好，请在预约时段到店自取'
       fulfilmentState = 'active'
       break
     case 'out_for_delivery':
-      fulfilmentHint = '西安同城配送进行中（演示状态）'
+      fulfilmentHint = '西安同城配送进行中，请留意预约时段与联系人信息'
       fulfilmentState = 'active'
       break
-    case 'shipped':
-      fulfilmentHint = '已交给快递 · 不承诺固定到达日（演示状态）'
+    case 'shipped': {
+      const tracking = [current.trackingCompany, current.trackingNo].filter(Boolean).join(' · ')
+      fulfilmentHint = tracking
+        ? `已交给快递：${tracking}`
+        : '已交给快递 · 物流信息以实际记录为准'
       fulfilmentState = 'active'
       break
+    }
     case 'completed':
       fulfilmentHint = '履约已完成'
       fulfilmentState = 'done'
@@ -277,18 +306,18 @@ function goOrders(): void {
 
 async function handleDemoPay(): Promise<void> {
   const current = order.value
-  if (!current || paying.value || cancelling.value || !canPay.value) return
+  if (!SHOW_DEV_TOOLS || !current || paying.value || cancelling.value || !canPay.value) return
   paying.value = true
   try {
     const updated = await orderService.demoPay(current.orderNo)
     order.value = updated
     ui.notify({
-      message: '演示支付成功（不会真实扣款），订单进入待制作排期',
+      message: '模拟支付成功，订单进入待制作排期',
       tone: 'success',
       duration: 3600,
     })
   } catch (err) {
-    ui.notify({ message: getErrorMessage(err, '演示支付失败，请稍后再试'), tone: 'error' })
+    ui.notify({ message: getErrorMessage(err, '模拟支付失败，请稍后再试'), tone: 'error' })
     void load()
   } finally {
     paying.value = false
@@ -313,7 +342,7 @@ async function confirmCancel(): Promise<void> {
     const updated = await orderService.cancel(current.orderNo)
     order.value = updated
     cancelDialogOpen.value = false
-    ui.notify({ message: '订单已取消，不会产生任何扣款', tone: 'success', duration: 3200 })
+    ui.notify({ message: '订单已取消，预占名额与库存已释放', tone: 'success', duration: 3200 })
   } catch (err) {
     cancelDialogOpen.value = false
     ui.notify({ message: getErrorMessage(err, '取消订单失败，请稍后再试'), tone: 'error' })
@@ -349,7 +378,7 @@ async function confirmCancel(): Promise<void> {
         v-else-if="notFound"
         eyebrow="订单不见了"
         title="没有找到这笔订单"
-        description="订单可能不存在，或者演示数据已被重置。你可以回到我的订单查看当前记录。"
+        description="订单可能不存在、已失效，或不属于当前访客身份。你可以回到我的订单查看当前记录。"
         primary-to="/orders"
         primary-label="返回我的订单"
         secondary-to="/"
@@ -371,7 +400,6 @@ async function confirmCancel(): Promise<void> {
             <div class="order-hero__tags">
               <span class="badge" :class="`badge--${display.tone}`">{{ display.label }}</span>
               <span class="badge badge--green">{{ channelLabel }}</span>
-              <span v-if="order.seed" class="badge badge--surface">演示预置订单</span>
             </div>
             <p class="eyebrow order-hero__eyebrow">订单详情</p>
             <h1 class="order-hero__title" data-testid="order-status-label">{{ display.label }}</h1>
@@ -381,26 +409,23 @@ async function confirmCancel(): Promise<void> {
               <span><AppIcon name="clock" :size="15" /> {{ formatDateTime(order.createdAt) }} 创建</span>
             </div>
 
-            <div v-if="order.seed" class="notice order-hero__notice">
-              <AppIcon name="info" :size="16" class="notice__icon" />
-              <span>这是首次打开时预置的<strong>演示订单</strong>，仅用于查看不同状态；订单内容、时间与状态均为示例信息。</span>
-            </div>
-            <div v-else-if="canPay" class="notice notice--warn order-hero__notice">
+            <div v-if="reservationNote" class="notice notice--warn order-hero__notice">
               <AppIcon name="info" :size="16" class="notice__icon" />
               <span>
-                <strong>订单已提交（演示），尚未支付。</strong>
-                本页不会真实扣款；可使用右侧「演示支付」查看支付后的状态流转，或取消这笔待支付订单。
+                <strong>{{ reservationExpired ? '预占已到期。' : '订单已提交，尚未支付。' }}</strong>
+                {{ reservationNote }}
               </span>
             </div>
             <div v-else-if="order.fulfillmentStatus === 'cancelled'" class="notice order-hero__notice">
               <AppIcon name="info" :size="16" class="notice__icon" />
-              <span>订单已取消，未进入履约，也不会产生任何真实扣款。</span>
+              <span v-if="order.cancelReason === 'expired'">订单超时未支付，已自动取消并释放预占名额与库存。</span>
+              <span v-else>订单已取消，预占名额与库存已释放，未进入履约。</span>
             </div>
           </div>
 
           <div class="order-hero__actions">
             <button
-              v-if="canPay"
+              v-if="showDemoPay"
               type="button"
               class="btn btn--wheat btn--lg order-hero__pay"
               :disabled="paying || cancelling"
@@ -410,11 +435,11 @@ async function confirmCancel(): Promise<void> {
             >
               <AppSpinner v-if="paying" :size="17" />
               <AppIcon v-else name="card" :size="18" />
-              <span>{{ paying ? '演示支付处理中…' : `演示支付 ${formatMoney(order.amounts.totalCents)}` }}</span>
+              <span>{{ paying ? '模拟支付处理中…' : `模拟支付 ${formatMoney(order.amounts.totalCents)}` }}</span>
             </button>
-            <p v-if="canPay" class="order-hero__pay-note">
+            <p v-if="showDemoPay" class="order-hero__pay-note">
               <AppIcon name="lock" :size="14" />
-              <span>演示支付，不会唤起微信支付，也不会真实扣款。</span>
+              <span>开发环境模拟支付：调用后端模拟支付接口，不会发起真实支付或扣款。</span>
             </p>
             <button
               v-if="canCancel"
@@ -427,7 +452,7 @@ async function confirmCancel(): Promise<void> {
               <AppIcon name="close" :size="16" />
               <span>取消订单</span>
             </button>
-            <RouterLink v-if="!canPay && !canCancel" to="/" class="btn btn--wheat btn--lg">
+            <RouterLink v-if="!showDemoPay && !canCancel" to="/" class="btn btn--wheat btn--lg">
               <AppIcon name="cupcake" :size="18" />
               <span>再挑一份烘焙</span>
             </RouterLink>
@@ -440,7 +465,7 @@ async function confirmCancel(): Promise<void> {
             <div>
               <h2 id="progress-title" class="block-title">状态进度</h2>
               <p class="block-sub">
-                支付、制作、履约分别保存为独立字段，上方展示状态由这三个字段合成，所有状态均为前端演示。
+                支付、制作、履约分别由服务端保存为独立字段，上方展示状态由这三个字段合成。
               </p>
             </div>
           </header>
@@ -566,7 +591,7 @@ async function confirmCancel(): Promise<void> {
             <section class="panel order-block" aria-labelledby="amount-title">
               <header class="block-head">
                 <h2 id="amount-title" class="block-title">金额明细</h2>
-                <span class="badge badge--surface">演示金额</span>
+                <span class="badge badge--surface">订单金额</span>
               </header>
               <dl class="amount-list">
                 <div>
@@ -604,7 +629,7 @@ async function confirmCancel(): Promise<void> {
               </div>
               <p class="amount-note">
                 <AppIcon name="info" :size="14" />
-                <span>金额为演示数据；定制价差已包含在商品小计与每件单价中，不重复计算。</span>
+                <span>金额为服务端订单快照；定制价差已包含在商品小计与每件单价中，不重复计算。</span>
               </p>
             </section>
 
@@ -615,8 +640,13 @@ async function confirmCancel(): Promise<void> {
               <p class="policy-text">{{ order.cancelPolicy }}</p>
               <div class="order-times">
                 <p>最后更新：{{ formatDateTime(order.updatedAt) }}</p>
-                <p v-if="order.paidAt">演示支付时间：{{ formatDateTime(order.paidAt) }}</p>
+                <p v-if="order.reservationExpiresAt && order.paymentStatus === 'unpaid'">预占到期时间：{{ formatDateTime(order.reservationExpiresAt) }}</p>
+                <p v-if="order.paidAt">支付时间：{{ formatDateTime(order.paidAt) }}</p>
                 <p v-if="order.cancelledAt">取消时间：{{ formatDateTime(order.cancelledAt) }}</p>
+                <p v-if="order.cancelReason === 'expired'">取消原因：超时未支付，系统自动取消</p>
+                <p v-else-if="order.cancelReason === 'customer'">取消原因：顾客主动取消</p>
+                <p v-if="order.shippedAt">发货时间：{{ formatDateTime(order.shippedAt) }}</p>
+                <p v-if="order.completedAt">完成时间：{{ formatDateTime(order.completedAt) }}</p>
               </div>
             </section>
           </aside>
@@ -627,7 +657,7 @@ async function confirmCancel(): Promise<void> {
             <AppIcon name="arrow-left" :size="16" />
             <span>返回我的订单</span>
           </button>
-          <p><AppIcon name="info" :size="14" /><span>前端演示 · 商品、价格、配送、产能与支付均为示例信息</span></p>
+          <p><AppIcon name="info" :size="14" /><span>订单与状态由服务端保存 · 仅当前访客身份可查看</span></p>
         </div>
       </template>
     </div>
@@ -635,7 +665,7 @@ async function confirmCancel(): Promise<void> {
     <AppModal
       :open="cancelDialogOpen"
       title="取消这笔订单？"
-      :description="`订单 ${orderNo} 尚未支付。取消后订单不可恢复，也不会产生任何扣款；已选时段仅作演示释放，不涉及真实产能。`"
+      :description="`订单 ${orderNo} 尚未支付。取消后订单不可恢复，已预占的时段与库存将立即释放，不会产生任何扣款。`"
       confirm-label="确认取消订单"
       cancel-label="保留订单"
       loading-label="正在取消…"

@@ -7,8 +7,8 @@ export const BRAND = {
   slogan: '植物之味·温暖如岛',
   english: 'Vegan Bakery',
   eyebrow: '植物基手作烘焙',
-  demoNotice: '前端演示 · 商品、价格、配送与产能为示例信息',
-  demoShort: '前端演示',
+  demoNotice: '演示环境 · 商品、价格、配送与时段以服务端返回为准',
+  demoShort: '演示环境',
   city: '西安',
   wechatNote: '线上咨询渠道待正式开放（演示）',
 } as const
@@ -16,7 +16,7 @@ export const BRAND = {
 export const ANNOUNCEMENT = {
   tag: '新季手作',
   text: '西安鲜作预约自取 · 同城配送｜全国常温好物寄送',
-  note: '前端演示 · 商品、价格、配送与产能为示例信息',
+  note: '演示环境 · 商品、价格、配送与时段以服务端返回为准',
 } as const
 
 export interface BrandValue {

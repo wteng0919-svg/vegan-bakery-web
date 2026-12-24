@@ -169,7 +169,7 @@ function selectSlot(slot: AvailabilitySlot): void {
             <small class="slot-option__sub">
               <template v-if="isExpress">所选日期仅为预计发货日，不是到达日期</template>
               <template v-else-if="slot.status === 'open'">
-                本时段名额 {{ slot.capacity }} 位（前端模拟）
+                本时段名额 {{ slot.capacity }} 位
               </template>
               <template v-else>该时段不可选择</template>
             </small>
@@ -200,7 +200,7 @@ function selectSlot(slot: AvailabilitySlot): void {
       <p class="slot-picker__note">
         <AppIcon name="info" :size="15" />
         <span>
-          可查看未来七天内的日期与名额。名额为前端模拟，仅供演示，不会真实锁定产能；已满、过期或关闭的时段不可选择。
+          可查看未来七天内的日期与名额。余量与状态来自服务端返回；提交订单后才会预占对应时段与库存，超时未支付将自动释放。已满、过期或关闭的时段不可选择。
         </span>
       </p>
     </template>

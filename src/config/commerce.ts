@@ -52,7 +52,7 @@ export const CHANNELS: Record<Channel, ChannelConfig> = {
 export const CHANNEL_ORDER: Channel[] = ['local', 'express']
 
 /* ------------------------------------------------------------------ */
-/* 履约方式                                                           */
+/* 履约方式（前端展示文案；运费/优惠/资格以后端返回为准）                 */
 /* ------------------------------------------------------------------ */
 
 export interface FulfillmentConfig {
@@ -75,10 +75,10 @@ export const FULFILLMENTS: Record<Fulfillment, FulfillmentConfig> = {
     label: '到店自取',
     shortLabel: '自取',
     icon: 'store',
-    description: '到素屿·暖焙 西安演示店，在预约时段取走新鲜手作。',
+    description: '到素屿·暖焙 西安门店，在预约时段取走新鲜手作。',
     feeNote: '免配送费',
     scheduleTitle: '选择可取日期与时段',
-    scheduleHint: '请按预约时段到店，门店周一店休（演示）。',
+    scheduleHint: '请按预约时段到店，门店周一店休。',
     submitLabel: '提交自取订单',
   },
   local_delivery: {
@@ -87,10 +87,10 @@ export const FULFILLMENTS: Record<Fulfillment, FulfillmentConfig> = {
     label: '西安同城配送',
     shortLabel: '同城配送',
     icon: 'scooter',
-    description: '按演示片区预约配送日期与时段，配送费依据 mock 片区规则计算。',
-    feeNote: '配送费按演示片区计算',
+    description: '按配送片区预约配送日期与时段，配送费以服务端试算为准。',
+    feeNote: '配送费按片区计算',
     scheduleTitle: '选择配送日期与时段',
-    scheduleHint: '不同演示片区的配送费与时段余量不同（前端模拟）。',
+    scheduleHint: '不同片区的配送费与时段余量以服务端返回为准。',
     submitLabel: '提交配送订单',
   },
   express: {
@@ -100,7 +100,7 @@ export const FULFILLMENTS: Record<Fulfillment, FulfillmentConfig> = {
     shortLabel: '全国快递',
     icon: 'truck',
     description: '全国快递 · 仅寄送适合运输的常温商品。',
-    feeNote: '模拟运费 ¥12',
+    feeNote: '运费以试算为准',
     scheduleTitle: '选择预计发货日期',
     scheduleHint: '所选日期为预计发货日，不是到达日期；不承诺固定到达时间。',
     submitLabel: '提交寄送订单',
@@ -114,113 +114,46 @@ export function isFulfillmentAllowed(channel: Channel, fulfillment: Fulfillment)
 }
 
 /* ------------------------------------------------------------------ */
-/* 价格、运费、满减（所有金额为整数分）                                  */
+/* 待后端提供 /checkout/options 后移除的本地展示配置                     */
 /* ------------------------------------------------------------------ */
 
-export interface PromotionRule {
-  label: string
-  thresholdCents: number
-  discountCents: number
-}
-
-export const PRICING_RULES = {
-  /** 到店自取配送费 */
-  pickupShippingFeeCents: 0,
-  /** 全国快递模拟运费 */
-  expressShippingFeeCents: 1200,
-  expressShippingLabel: '全国快递模拟运费',
-  /** 西安同城配送：演示片区（名称、范围、地址均为虚构演示信息） */
-  localDeliveryRegions: [
-    {
-      id: 'near',
-      name: '演示片区 · 近程',
-      shortName: '近程演示片区',
-      description: '门店周边虚构范围（演示，非真实配送范围）',
-      feeCents: 600,
-      capacityReduction: 0,
-    },
-    {
-      id: 'south',
-      name: '演示片区 · 城南',
-      shortName: '城南演示片区',
-      description: '虚构演示片区，仅用于展示不同运费与时段余量',
-      feeCents: 1000,
-      capacityReduction: 1,
-    },
-    {
-      id: 'north',
-      name: '演示片区 · 城北',
-      shortName: '城北演示片区',
-      description: '虚构演示片区，仅用于展示不同运费与时段余量',
-      feeCents: 1500,
-      capacityReduction: 2,
-    },
-  ] as DeliveryRegion[],
-  /** 每单满减（按商品小计判断，不含运费；每单最多享受一次） */
-  promotions: {
-    local: {
-      label: '西安鲜作满 ¥268 减 ¥20',
-      thresholdCents: 26800,
-      discountCents: 2000,
-    },
-    express: {
-      label: '全国寄送满 ¥120 减 ¥10',
-      thresholdCents: 12000,
-      discountCents: 1000,
-    },
-  } as Record<Channel, PromotionRule>,
-} as const
+/**
+ * TODO(backend): 后端暂未提供 GET /api/v1/checkout/options 公共配置接口。
+ * 这里保留配送片区（near / south / north ID 与名称说明）和自取门店的展示配置；
+ * 价格、优惠、运费、余量和总额全部以 /checkout/quote、/availability/slots、/orders 返回为准。
+ * 待后端提供 /checkout/options 后移除本地配置。
+ */
+export const LOCAL_DELIVERY_REGIONS: DeliveryRegion[] = [
+  {
+    id: 'near',
+    name: '演示片区 · 近程',
+    shortName: '近程演示片区',
+    description: '门店周边虚构范围（演示，非真实配送范围）',
+  },
+  {
+    id: 'south',
+    name: '演示片区 · 城南',
+    shortName: '城南演示片区',
+    description: '虚构演示片区，配送费与时段余量以服务端返回为准',
+  },
+  {
+    id: 'north',
+    name: '演示片区 · 城北',
+    shortName: '城北演示片区',
+    description: '虚构演示片区，配送费与时段余量以服务端返回为准',
+  },
+]
 
 export const DEFAULT_REGION_ID = 'near'
 
 export function getDeliveryRegion(regionId: string | undefined): DeliveryRegion | undefined {
-  return PRICING_RULES.localDeliveryRegions.find((region) => region.id === regionId)
+  return LOCAL_DELIVERY_REGIONS.find((region) => region.id === regionId)
 }
 
-/* ------------------------------------------------------------------ */
-/* 产能、时段与预订规则                                                */
-/* ------------------------------------------------------------------ */
+/** 时段查询展示窗口（天）；后端默认未来 7 天，上限由后端校验 */
+export const SLOT_QUERY_WINDOW_DAYS = 7
 
-export interface SlotTime {
-  start: string
-  end: string
-}
-
-export const CAPACITY_RULES = {
-  /** 未来 N 天（含今天） */
-  windowDays: 7,
-  slotTimes: {
-    pickup: [
-      { start: '11:00', end: '12:00' },
-      { start: '14:00', end: '15:00' },
-      { start: '16:00', end: '17:00' },
-      { start: '18:00', end: '19:00' },
-    ],
-    local_delivery: [
-      { start: '10:00', end: '12:00' },
-      { start: '14:00', end: '16:00' },
-      { start: '16:00', end: '18:00' },
-      { start: '18:00', end: '20:00' },
-    ],
-    express: [{ start: '', end: '' }],
-  } as Record<Fulfillment, SlotTime[]>,
-  baseCapacity: {
-    pickup: 6,
-    local_delivery: 4,
-    express: 6,
-  } as Record<Fulfillment, number>,
-  /** 周一店休（0=周日 … 6=周六） */
-  storeClosedWeekday: 1,
-  /** 周末不发货 */
-  expressClosedWeekdays: [0, 6] as number[],
-  /** 确定性伪随机：哈希值整除该数时视为已约满，保证可复现 */
-  fullEvery: 6,
-} as const
-
-/* ------------------------------------------------------------------ */
-/* 演示门店与取消规则                                                  */
-/* ------------------------------------------------------------------ */
-
+/** 演示门店展示配置；自取订单响应中的门店信息以后端 Order 快照为准 */
 export const DEMO_STORE = {
   name: '素屿·暖焙 西安演示店',
   tag: '演示门店 · 非真实营业信息',
@@ -230,10 +163,13 @@ export const DEMO_STORE = {
   phone: '029-0000 0000（演示占位）',
 } as const
 
+/** 取消与预占说明（真实服务端预占与超时释放规则） */
 export const CANCEL_POLICY = {
-  short: '待支付订单可随时取消，不产生任何扣款；演示支付成功后订单进入备货与制作排期，暂不支持在线取消退款（演示规则）。',
-  full: '待支付订单可随时取消，不产生任何扣款；演示支付成功后订单进入备货与制作排期，暂不支持在线取消或退款；如遇问题，请在正式营业场景下联系门店处理。本页面所有支付与退款均为前端模拟，不会真实扣款。',
-  refundIllustration: '如需取消已支付订单，正式规则将在接入真实支付后补充（演示）。',
+  short:
+    '提交订单后会为你预占所选时段与库存，请在预占到期前完成支付；超时未支付将自动取消并释放预占名额与库存。',
+  full:
+    '提交订单后，服务端会在同一事务内校验并为所选时段、商品库存与产能创建预占，预占有效期默认 15 分钟（具体以订单详情显示的预占到期时间为准）。请在预占到期前完成支付；超时未支付订单将自动取消，并释放预占名额与库存。待支付订单可在订单详情中主动取消，取消后立即释放预占且不产生扣款；已支付订单暂不支持在线取消或退款，如需帮助请联系门店。开发环境可使用模拟支付进行联调，不会产生真实扣款。',
+  refundIllustration: '已支付订单如需取消或退款，暂不支持在线办理。',
 } as const
 
 export const EXPRESS_PROVINCES = [

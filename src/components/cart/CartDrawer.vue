@@ -127,7 +127,7 @@ watch(
         <div class="notice cart-note">
           <AppIcon name="info" :size="16" class="notice__icon" />
           <span>
-            小计仅含商品与定制价差；<strong>运费与满减</strong>将在结算页按履约方式计算。本页为前端演示，不会真实扣款。
+            小计仅含商品与定制价差；<strong>运费与满减</strong>将在结算页由服务端实时试算。提交订单后会预占所选时段与库存，超时未支付将自动取消并释放预占。
           </span>
         </div>
       </template>

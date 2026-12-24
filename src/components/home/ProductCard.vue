@@ -114,7 +114,7 @@ function quickAdd(): void {
 
       <div class="product-card__foot">
         <div class="product-card__price">
-          <span class="product-card__price-label">演示价</span>
+          <span class="product-card__price-label">商品价</span>
           <strong>{{ formatMoney(sku.priceCents) }}</strong>
         </div>
         <button

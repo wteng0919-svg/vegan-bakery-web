@@ -50,7 +50,6 @@ const fulfilmentIcon = computed(() =>
         <p class="order-card__time">{{ formatDateTime(order.createdAt) }} 创建</p>
       </div>
       <div class="order-card__badges">
-        <span v-if="order.seed" class="badge badge--surface">演示预置</span>
         <span class="badge" :class="`badge--${display.tone}`">{{ display.label }}</span>
       </div>
     </header>
