@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import { CHANNELS, EXPRESS_SCOPE_TEXT } from '@/config/commerce'
 import { useChannelStore } from '@/stores/channel'
+import { useOptionsStore } from '@/stores/options'
 import { useUiStore } from '@/stores/ui'
 import type { Channel } from '@/types'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -12,25 +14,39 @@ interface DeliveryFeature {
   text: string
 }
 
-const localFeatures: DeliveryFeature[] = [
+const channelStore = useChannelStore()
+const optionsStore = useOptionsStore()
+const ui = useUiStore()
+
+onMounted(() => {
+  void optionsStore.load()
+})
+
+const windowDays = computed(() => optionsStore.options?.booking.windowDays ?? null)
+const localPromotion = computed(() => optionsStore.promotionFor('local'))
+const expressPromotion = computed(() => optionsStore.promotionFor('express'))
+
+const localFeatures = computed<DeliveryFeature[]>(() => [
   {
     icon: 'store',
     title: '到店自取',
-    text: '到素屿·暖焙西安门店，在预约时段取走新鲜手作。',
+    text: '到素屿·暖焙门店，在预约时段取走新鲜手作。',
   },
   {
     icon: 'scooter',
     title: '西安同城配送',
-    text: '按配送片区预约配送日期与时段，运费与时段余量以服务端返回为准。',
+    text: '按可用配送片区预约配送日期与时段，运费与时段余量以服务端返回为准。',
   },
   {
     icon: 'calendar',
     title: '提前预订',
-    text: '鲜作需提前 1–2 天预订，可查看未来七天内的时段与剩余名额。',
+    text: windowDays.value
+      ? `鲜作需提前预订，可查看未来 ${windowDays.value} 天内的时段与剩余名额。`
+      : '鲜作需提前预订，可查看可预约时段与剩余名额。',
   },
-]
+])
 
-const expressFeatures: DeliveryFeature[] = [
+const expressFeatures = computed<DeliveryFeature[]>(() => [
   {
     icon: 'truck',
     title: '全国快递',
@@ -39,17 +55,16 @@ const expressFeatures: DeliveryFeature[] = [
   {
     icon: 'calendar',
     title: '预计发货日',
-    text: '可选未来七天内的预计发货日，不承诺固定到达日期。',
+    text: windowDays.value
+      ? `可选未来 ${windowDays.value} 天内的预计发货日，不承诺固定到达日期。`
+      : '可选择预计发货日，不承诺固定到达日期。',
   },
   {
     icon: 'box',
     title: '待寄样确认',
     text: '常温烘焙好物支持预计发货日，具体商品与规则以服务端返回为准。',
   },
-]
-
-const channelStore = useChannelStore()
-const ui = useUiStore()
+])
 
 function choose(next: Channel): void {
   if (channelStore.channel !== next) {
@@ -111,6 +126,10 @@ function choose(next: Channel): void {
             <p class="delivery-card__desc">
               莓好时光、森林可可与柠檬云朵仅在西安鲜作通道上架，按预约小批量制作。
             </p>
+            <p v-if="localPromotion" class="delivery-card__promo">
+              <AppIcon name="sparkles" :size="14" />
+              <span>当前优惠：{{ localPromotion.label }}（以结算页服务端试算为准）</span>
+            </p>
             <ul class="delivery-features">
               <li v-for="feature in localFeatures" :key="feature.title">
                 <span class="delivery-features__icon"><AppIcon :name="feature.icon" :size="18" /></span>
@@ -142,6 +161,10 @@ function choose(next: Channel): void {
             <p class="delivery-card__desc">
               {{ EXPRESS_SCOPE_TEXT }}。鲜作蛋糕不会进入全国快递订单。
             </p>
+            <p v-if="expressPromotion" class="delivery-card__promo">
+              <AppIcon name="sparkles" :size="14" />
+              <span>当前优惠：{{ expressPromotion.label }}（以结算页服务端试算为准）</span>
+            </p>
             <ul class="delivery-features">
               <li v-for="feature in expressFeatures" :key="feature.title">
                 <span class="delivery-features__icon delivery-features__icon--green">
@@ -162,7 +185,7 @@ function choose(next: Channel): void {
 
         <p class="delivery-demo">
           <AppIcon name="info" :size="15" />
-          <span>演示环境：门店与配送片区为展示配置；运费、优惠、时段余量与总额以服务端实时返回为准；不接入真实地图、物流或支付。</span>
+          <span>演示环境：门店、配送片区、寄送省份、运费与优惠均来自服务端公共配置与实时试算；时段余量与总额以服务端返回为准；不接入真实地图、物流或支付。</span>
         </p>
       </div>
     </div>
@@ -328,6 +351,22 @@ function choose(next: Channel): void {
   line-height: 1.7;
   color: var(--color-text-soft);
   overflow-wrap: anywhere;
+}
+.delivery-card__promo {
+  margin-top: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--color-cocoa-700);
+  overflow-wrap: anywhere;
+}
+.delivery-card__promo .app-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-wheat-strong);
 }
 .delivery-features {
   margin-top: 14px;

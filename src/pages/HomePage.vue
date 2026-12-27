@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { BRAND } from '@/config/brand'
-import { CATEGORY_OPTIONS, EXPRESS_SCOPE_TEXT } from '@/config/commerce'
+import { EXPRESS_SCOPE_TEXT } from '@/config/commerce'
+import { catalogService, getErrorMessage } from '@/services'
 import { useChannelStore } from '@/stores/channel'
-import type { CategoryFilter } from '@/types'
+import type { CategoryFilter, CategoryOption } from '@/types'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ChannelSwitcher from '@/components/layout/ChannelSwitcher.vue'
 import HeroSection from '@/components/home/HeroSection.vue'
@@ -15,6 +16,41 @@ import StorySection from '@/components/home/StorySection.vue'
 
 const channelStore = useChannelStore()
 const category = ref<CategoryFilter>('all')
+
+/* -------------------------- 后端动态分类 -------------------------- */
+const backendCategories = ref<CategoryOption[]>([])
+const categoriesLoading = ref(true)
+const categoriesError = ref('')
+let categoriesSeq = 0
+
+const categoryButtons = computed<CategoryOption[]>(() => [
+  { value: 'all', label: '全部', description: '当前通道的全部上架商品' },
+  ...backendCategories.value,
+])
+
+async function loadCategories(): Promise<void> {
+  const seq = (categoriesSeq += 1)
+  categoriesLoading.value = true
+  categoriesError.value = ''
+  try {
+    const result = await catalogService.listCategories()
+    if (seq !== categoriesSeq) return
+    backendCategories.value = result
+    // 分类列表成功返回后，如果当前选中分类已不存在则重置为 all
+    if (category.value !== 'all' && !result.some((option) => option.value === category.value)) {
+      category.value = 'all'
+    }
+  } catch (err) {
+    if (seq !== categoriesSeq) return
+    categoriesError.value = getErrorMessage(err, '分类加载失败，请稍后再试')
+  } finally {
+    if (seq === categoriesSeq) categoriesLoading.value = false
+  }
+}
+
+onMounted(() => {
+  void loadCategories()
+})
 
 // 切换通道时回到「全部」，避免停留在另一个通道没有商品的分类里
 watch(
@@ -58,13 +94,14 @@ const sectionSub = computed(() =>
         <div class="products-toolbar">
           <div class="products-filters" role="group" aria-label="商品分类筛选">
             <button
-              v-for="option in CATEGORY_OPTIONS"
+              v-for="option in categoryButtons"
               :key="option.value"
               type="button"
               class="chip"
               :class="{ 'is-active': category === option.value }"
               :aria-pressed="category === option.value"
               :data-category="option.value"
+              :title="option.description || undefined"
               @click="category = option.value"
             >
               {{ option.label }}
@@ -74,6 +111,22 @@ const sectionSub = computed(() =>
             <AppIcon name="info" :size="15" />
             <span>{{ BRAND.demoNotice }}</span>
           </p>
+        </div>
+
+        <div v-if="categoriesLoading" class="products-categories-status" role="status">
+          <span class="products-categories-status__dot" aria-hidden="true" />
+          <span>正在加载商品分类…</span>
+        </div>
+        <div v-else-if="categoriesError" class="products-categories-status is-error" role="alert">
+          <span>分类暂时没有加载出来：{{ categoriesError }}（仍可浏览「全部」商品）</span>
+          <button
+            type="button"
+            class="btn btn--link btn--sm products-categories-status__retry"
+            data-testid="categories-retry"
+            @click="loadCategories"
+          >
+            重试
+          </button>
         </div>
 
         <ProductList
@@ -136,6 +189,15 @@ const sectionSub = computed(() =>
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+.products-filters .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 .products-toolbar__note {
   display: inline-flex;
@@ -150,6 +212,40 @@ const sectionSub = computed(() =>
   flex: none;
   margin-top: 2px;
   color: var(--color-cocoa);
+}
+.products-categories-status {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-text-soft);
+  overflow-wrap: anywhere;
+}
+.products-categories-status.is-error {
+  color: var(--color-danger-deep);
+}
+.products-categories-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-wheat-strong);
+  animation: categories-pulse 1.1s ease-in-out infinite;
+}
+.products-categories-status__retry {
+  min-height: 30px;
+  padding: 0 8px;
+}
+@keyframes categories-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 .products-list {
   margin-top: 20px;

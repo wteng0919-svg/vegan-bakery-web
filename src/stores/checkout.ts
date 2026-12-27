@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { DEFAULT_REGION_ID, getDeliveryRegion, isFulfillmentAllowed } from '@/config/commerce'
+import { isFulfillmentAllowed } from '@/config/commerce'
 import { STORAGE_KEYS, readStorage, writeStorage } from '@/services/storage'
 import type { Channel, CheckoutFormDraft, CheckoutFormDrafts, Fulfillment } from '@/types'
 import { useChannelStore } from './channel'
@@ -14,7 +14,8 @@ export function createDefaultDraft(channel: Channel): CheckoutFormDraft {
     fulfillment: defaultFulfillment(channel),
     contactName: '',
     contactPhone: '',
-    regionId: DEFAULT_REGION_ID,
+    // 片区来自 /checkout/options 动态列表：初始留空，加载后由结算页选择有效片区
+    regionId: '',
     localDetail: '',
     province: '',
     city: '',
@@ -39,10 +40,8 @@ function sanitizeDraft(raw: unknown, channel: Channel): CheckoutFormDraft {
       ? (input.fulfillment as Fulfillment)
       : defaultFulfillment(channel)
 
-  const regionId =
-    typeof input.regionId === 'string' && getDeliveryRegion(input.regionId)
-      ? input.regionId
-      : DEFAULT_REGION_ID
+  // 保留旧草稿中填写的片区 / 省份原始值，进入结算页后按 /checkout/options 校验并清理
+  const regionId = asString(input.regionId)
 
   return {
     fulfillment,

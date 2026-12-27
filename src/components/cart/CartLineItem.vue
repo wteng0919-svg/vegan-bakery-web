@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { BRAND } from '@/config/brand'
-import { getProductImage } from '@/utils/assets'
 import { formatMoney } from '@/utils/money'
 import type { CartItem } from '@/types'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 import QuantityStepper from '@/components/ui/QuantityStepper.vue'
 
 const props = defineProps<{ item: CartItem }>()
@@ -28,12 +27,14 @@ function onQuantityChange(quantity: number): void {
       :aria-label="`查看「${item.productName}」详情`"
       @click="emit('navigate')"
     >
-      <img
-        :src="getProductImage(item.imageKey)"
-        :alt="`${BRAND.name} ${item.productName} 商品插画（演示占位）`"
+      <ProductImage
+        :image-url="item.imageUrl"
+        :image-key="item.imageKey"
+        :alt="`${item.productName} ${item.skuLabel}`"
         width="160"
         height="128"
         loading="lazy"
+        :data-testid="`cart-line-image-${item.skuId}`"
       />
     </RouterLink>
 

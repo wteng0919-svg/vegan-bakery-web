@@ -17,13 +17,13 @@ import { getErrorMessage, isServiceError, orderService } from '@/services'
 import { useUiStore } from '@/stores/ui'
 import type { Order } from '@/types'
 import { formatDateTime } from '@/utils/date'
-import { getProductImage } from '@/utils/assets'
 import { formatMoney, formatPriceDelta } from '@/utils/money'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppSpinner from '@/components/ui/AppSpinner.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import NotFoundState from '@/components/ui/NotFoundState.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 import type { IconName } from '@/components/ui/icons'
 
 interface InfoRow {
@@ -507,11 +507,14 @@ async function confirmCancel(): Promise<void> {
                     class="order-item__thumb"
                     :aria-label="`查看「${line.productName}」商品页`"
                   >
-                    <img
-                      :src="getProductImage(line.imageKey)"
-                      :alt="`${BRAND.name} ${line.productName} 商品插画（演示占位）`"
+                    <ProductImage
+                      :image-url="line.imageUrl"
+                      :image-key="line.imageKey"
+                      :alt="`${line.productName} ${line.skuLabel}`"
                       width="120"
                       height="96"
+                      loading="eager"
+                      :data-testid="`order-line-image-${index}`"
                     />
                   </RouterLink>
                   <div class="order-item__main">

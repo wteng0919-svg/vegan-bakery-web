@@ -1,4 +1,5 @@
 export { catalogService } from './catalogService'
+export { optionsService } from './optionsService'
 export { availabilityService } from './availabilityService'
 export { checkoutService } from './checkoutService'
 export { orderService } from './orderService'

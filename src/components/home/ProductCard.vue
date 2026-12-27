@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { BRAND } from '@/config/brand'
-import { CATEGORY_LABELS, FULFILLMENTS } from '@/config/commerce'
+import { FULFILLMENTS, getCategoryLabel } from '@/config/commerce'
 import { getDefaultCustomizations, getDefaultSkuForChannel } from '@/domain/sku'
 import { useCartStore } from '@/stores/cart'
 import { useChannelStore } from '@/stores/channel'
 import { useUiStore } from '@/stores/ui'
-import { getProductImage } from '@/utils/assets'
+import { resolveProductImageSource } from '@/utils/assets'
 import { formatMoney } from '@/utils/money'
 import type { Product } from '@/types'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 
 const props = defineProps<{ product: Product }>()
 
@@ -23,6 +23,10 @@ const sku = computed(
   () => getDefaultSkuForChannel(props.product, channelStore.channel) ?? props.product.skus[0],
 )
 const detailTo = computed(() => `/products/${props.product.slug}`)
+const imageSource = computed(() => resolveProductImageSource(props.product, sku.value))
+const categoryLabel = computed(() =>
+  getCategoryLabel(props.product.category, props.product.categoryName),
+)
 const fulfillmentText = computed(() => {
   if (channelStore.channel === 'express') return '仅寄常温好物'
   return sku.value.fulfillments
@@ -77,19 +81,22 @@ function quickAdd(): void {
         class="product-card__image-link"
         :aria-label="`查看「${product.name}」详情`"
       >
-        <img
-          :src="getProductImage(sku.imageKey)"
-          :alt="`${BRAND.name} ${product.name} 商品插画（演示占位）`"
+        <ProductImage
+          :image-url="imageSource.imageUrl"
+          :image-key="imageSource.imageKey"
+          :alt="imageSource.alt"
           width="800"
           height="640"
+          sizes="(max-width: 680px) 100vw, (max-width: 1020px) 50vw, 33vw"
           loading="lazy"
+          :data-testid="`product-image-${product.slug}`"
         />
       </RouterLink>
       <span v-if="product.badge" class="badge badge--wheat product-card__badge">
         {{ product.badge }}
       </span>
-      <span class="badge badge--surface product-card__category">
-        {{ CATEGORY_LABELS[product.category] }}
+      <span v-if="categoryLabel" class="badge badge--surface product-card__category">
+        {{ categoryLabel }}
       </span>
     </div>
 
@@ -184,6 +191,10 @@ function quickAdd(): void {
   right: 14px;
   top: 14px;
   z-index: 1;
+  max-width: calc(100% - 28px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 .product-card__body {
   flex: 1;

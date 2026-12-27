@@ -9,6 +9,7 @@ import type {
   ProductSku,
   ResolvedCustomizationLine,
 } from '@/types'
+import { pickCartImageUrl } from '@/utils/assets'
 import { formatPriceDelta } from '@/utils/money'
 
 /** 通道与履约方式的对应关系：全国寄送只看 express，西安鲜作看自取 / 同城配送 */
@@ -165,6 +166,7 @@ export function buildCartItem(
     skuId: sku.id,
     skuLabel: sku.specLabel,
     imageKey: sku.imageKey,
+    imageUrl: pickCartImageUrl(product, sku),
     basePriceCents: sku.priceCents,
     unitPriceCents: selection.unitPriceCents,
     maxPerOrder: sku.maxPerOrder,

@@ -16,14 +16,21 @@ const props = withDefaults(
     loadError?: string | null
     error?: string
     disabled?: boolean
-    staleNotice?: boolean
+    /** 时段被清空或失效时的提示文案（为空则不显示） */
+    notice?: string
+    /** 可预约/可发货日期窗口（来自 /checkout/options booking.windowDays） */
+    windowDays?: number | null
+    /** 订单预占时长（来自 /checkout/options booking.reservationMinutes） */
+    reservationMinutes?: number | null
   }>(),
   {
     loading: false,
     loadError: null,
     error: '',
     disabled: false,
-    staleNotice: false,
+    notice: '',
+    windowDays: null,
+    reservationMinutes: null,
   },
 )
 
@@ -109,9 +116,9 @@ function selectSlot(slot: AvailabilitySlot): void {
     />
 
     <template v-else>
-      <div v-if="staleNotice" class="notice notice--warn slot-picker__stale" role="status">
+      <div v-if="notice" class="notice notice--warn slot-picker__stale" role="status">
         <AppIcon name="info" :size="16" class="notice__icon" />
-        <span>原来选择的时段已失效，已为你清空，请重新选择日期与时段。</span>
+        <span>{{ notice }}</span>
       </div>
 
       <div class="slot-days" role="group" aria-label="选择日期">
@@ -200,7 +207,13 @@ function selectSlot(slot: AvailabilitySlot): void {
       <p class="slot-picker__note">
         <AppIcon name="info" :size="15" />
         <span>
-          可查看未来七天内的日期与名额。余量与状态来自服务端返回；提交订单后才会预占对应时段与库存，超时未支付将自动释放。已满、过期或关闭的时段不可选择。
+          {{
+            windowDays
+              ? `可查看未来 ${windowDays} 天内的日期与名额。`
+              : '可查看当前开放的日期与名额。'
+          }}余量与状态来自服务端返回；提交订单后才会预占对应时段与库存{{
+            reservationMinutes ? `（预占 ${reservationMinutes} 分钟，以订单预占到期时间为准）` : ''
+          }}，超时未支付将自动释放。已满、过期或关闭的时段不可选择。
         </span>
       </p>
     </template>

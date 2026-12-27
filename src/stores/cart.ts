@@ -48,14 +48,18 @@ function sanitizeItem(raw: unknown): CartItem | null {
   const customSummary = Array.isArray(item.customSummary)
     ? item.customSummary.filter((line): line is string => typeof line === 'string')
     : []
+  const imageUrl =
+    typeof item.imageUrl === 'string' && item.imageUrl.trim() ? item.imageUrl.trim() : undefined
+  const category = typeof item.category === 'string' ? item.category : ''
   return {
     key: item.key,
     productSlug: item.productSlug,
     productName: item.productName,
-    category: item.category ?? 'bakery',
+    category,
     skuId: item.skuId,
     skuLabel: item.skuLabel,
-    imageKey: item.imageKey as CartItem['imageKey'],
+    imageKey: item.imageKey,
+    imageUrl,
     basePriceCents: Math.round(item.basePriceCents),
     unitPriceCents: Math.round(item.unitPriceCents),
     maxPerOrder: max,
@@ -134,6 +138,9 @@ export const useCartStore = defineStore('cart', () => {
       }
       const added = Math.min(room, desired)
       existing.quantity += added
+      // 刚加入购物袋时同步当前主图快照（旧条目可能没有 imageUrl）
+      existing.imageKey = candidate.imageKey
+      existing.imageUrl = candidate.imageUrl
       persist()
       return {
         ok: true,

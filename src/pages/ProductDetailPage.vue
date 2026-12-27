@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { BRAND } from '@/config/brand'
 import {
-  CATEGORY_LABELS,
   CHANNELS,
-  DEMO_STORE,
   EXPRESS_SCOPE_TEXT,
   FULFILLMENTS,
+  getCategoryLabel,
 } from '@/config/commerce'
 import {
   calculateSelection,
@@ -20,19 +19,32 @@ import {
 import { catalogService, getErrorMessage, isServiceError } from '@/services'
 import { useCartStore } from '@/stores/cart'
 import { useChannelStore } from '@/stores/channel'
+import { useOptionsStore } from '@/stores/options'
 import { useUiStore } from '@/stores/ui'
-import type { Channel, CustomizationInput, Product, ProductSku } from '@/types'
-import { getProductImage } from '@/utils/assets'
+import type {
+  Channel,
+  CustomizationInput,
+  Product,
+  ProductImage as ProductImageData,
+  ProductSku,
+} from '@/types'
+import {
+  getProductGalleryImages,
+  resolveImageSource,
+  resolveProductImageSource,
+} from '@/utils/assets'
 import { formatMoney } from '@/utils/money'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import NotFoundState from '@/components/ui/NotFoundState.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 import QuantityStepper from '@/components/ui/QuantityStepper.vue'
 import ProductCustomizer from '@/components/product/ProductCustomizer.vue'
 
 const route = useRoute()
 const channelStore = useChannelStore()
 const cartStore = useCartStore()
+const optionsStore = useOptionsStore()
 const ui = useUiStore()
 
 const loading = ref(true)
@@ -43,6 +55,7 @@ const selectedSkuId = ref('')
 const customizations = ref<CustomizationInput>({})
 const quantity = ref(1)
 const feedback = ref<{ ok: boolean; message: string } | null>(null)
+const selectedImageKey = ref('')
 
 let requestSeq = 0
 
@@ -63,6 +76,54 @@ const selectedSku = computed<ProductSku | null>(() => {
     null
   )
 })
+
+/* ------------------------------ 商品图片 ------------------------------ */
+const galleryImages = computed(() =>
+  product.value ? getProductGalleryImages(product.value) : [],
+)
+const primaryGalleryImage = computed(
+  () => galleryImages.value.find((image) => image.isPrimary) ?? galleryImages.value[0] ?? null,
+)
+function imageIdentity(image: ProductImageData): string {
+  return String(image.id)
+}
+const activeGalleryImage = computed(
+  () =>
+    galleryImages.value.find((image) => imageIdentity(image) === selectedImageKey.value) ??
+    primaryGalleryImage.value,
+)
+const displayImage = computed(() => {
+  const current = product.value
+  if (!current) return { imageUrl: null as string | null, imageKey: null as string | null, alt: '' }
+  const active = activeGalleryImage.value
+  if (active) {
+    return {
+      imageUrl: active.url,
+      imageKey: null,
+      alt:
+        (active.altText ?? '').trim() ||
+        `${current.name}${selectedSku.value ? ` ${selectedSku.value.specLabel}` : ''}`,
+    }
+  }
+  return resolveProductImageSource(current, selectedSku.value)
+})
+const displayImageKind = computed(
+  () =>
+    resolveImageSource({
+      imageUrl: displayImage.value.imageUrl,
+      imageKey: displayImage.value.imageKey,
+    }).kind,
+)
+const categoryLabel = computed(() =>
+  product.value ? getCategoryLabel(product.value.category, product.value.categoryName) : '',
+)
+const expressOptions = computed(() => optionsStore.express)
+
+function selectGalleryImage(image: ProductImageData): void {
+  const next = imageIdentity(image)
+  if (selectedImageKey.value === next) return
+  selectedImageKey.value = next
+}
 
 const purchasable = computed(() => !!product.value && !!selectedSku.value && isAvailableInChannel.value)
 
@@ -130,6 +191,7 @@ async function load(): Promise<void> {
   product.value = null
   feedback.value = null
   selectedSkuId.value = ''
+  selectedImageKey.value = ''
   customizations.value = {}
   quantity.value = 1
 
@@ -225,6 +287,10 @@ watch(
   { immediate: true },
 )
 
+onMounted(() => {
+  void optionsStore.load()
+})
+
 watch(
   () => channelStore.channel,
   () => {
@@ -293,43 +359,81 @@ watch(quantityMax, (max) => {
         </nav>
 
         <div class="detail-grid">
-          <!-- 左：商品插画 -->
+          <!-- 左：商品图片 -->
           <div class="detail-gallery">
             <div class="gallery-main">
               <span v-if="product.badge" class="badge badge--wheat gallery-main__badge">
                 {{ product.badge }}
               </span>
-              <span class="badge badge--surface gallery-main__category">
-                {{ CATEGORY_LABELS[product.category] }}
+              <span v-if="categoryLabel" class="badge badge--surface gallery-main__category">
+                {{ categoryLabel }}
               </span>
-              <img
-                :src="getProductImage(selectedSku.imageKey)"
-                :alt="`${BRAND.name} ${product.name} 商品插画（演示占位）`"
+              <ProductImage
+                :image-url="displayImage.imageUrl"
+                :image-key="displayImage.imageKey"
+                :alt="displayImage.alt"
                 width="800"
                 height="640"
+                sizes="(max-width: 960px) 100vw, 50vw"
+                loading="eager"
+                data-testid="gallery-main-image"
               />
             </div>
-            <div class="gallery-strip">
-              <div class="gallery-thumb is-active">
-                <img
-                  :src="getProductImage(selectedSku.imageKey)"
-                  :alt="`${BRAND.name} ${product.name} 商品插画缩略图（演示占位）`"
-                  width="160"
-                  height="128"
-                />
+            <div v-if="galleryImages.length > 1" class="gallery-strip">
+              <div class="gallery-thumbs" role="group" aria-label="商品图片缩略图">
+                <button
+                  v-for="(image, index) in galleryImages"
+                  :key="imageIdentity(image)"
+                  type="button"
+                  class="gallery-thumb"
+                  :class="{
+                    'is-active':
+                      !!activeGalleryImage &&
+                      imageIdentity(activeGalleryImage) === imageIdentity(image),
+                  }"
+                  :aria-pressed="
+                    !!activeGalleryImage && imageIdentity(activeGalleryImage) === imageIdentity(image)
+                  "
+                  :aria-label="`查看「${product.name}」第 ${index + 1} 张图片${
+                    (image.altText || '').trim() ? '：' + image.altText : ''
+                  }`"
+                  :title="(image.altText || '').trim() || `图片 ${index + 1}`"
+                  :data-testid="`gallery-thumb-${index}`"
+                  @click="selectGalleryImage(image)"
+                >
+                  <ProductImage
+                    :image-url="image.url"
+                    :alt="
+                      (image.altText || '').trim() || `${product.name} 图片 ${index + 1}`
+                    "
+                    width="160"
+                    height="128"
+                    loading="lazy"
+                  />
+                </button>
               </div>
               <p class="gallery-strip__note">
                 <AppIcon name="sparkles" :size="16" />
-                <span>商品插画为演示占位，未来可替换为真实商品摄影图。</span>
+                <span>共 {{ galleryImages.length }} 张商品图片，可点击缩略图或使用键盘切换主图。</span>
               </p>
             </div>
+            <p v-else class="gallery-strip__note gallery-strip__note--single">
+              <AppIcon name="sparkles" :size="16" />
+              <span v-if="displayImageKind === 'legacy'">
+                旧款商品暂无实时商品图，使用品牌手作插画展示。
+              </span>
+              <span v-else-if="displayImageKind === 'placeholder'">
+                商家暂未上传商品图片，当前显示中性占位图。
+              </span>
+              <span v-else>共 1 张商品图片。</span>
+            </p>
           </div>
 
           <!-- 右：商品信息、规格与定制 -->
           <div class="detail-panel">
             <div class="detail-tags">
               <span class="badge badge--green">{{ channelStore.config.label }}</span>
-              <span class="badge badge--wheat-soft">{{ CATEGORY_LABELS[product.category] }}</span>
+              <span v-if="categoryLabel" class="badge badge--wheat-soft">{{ categoryLabel }}</span>
               <span class="badge badge--surface">商品详情</span>
             </div>
 
@@ -530,12 +634,56 @@ watch(quantityMax, (max) => {
                 </div>
               </li>
             </ul>
-            <p v-if="selectedSku.fulfillments.includes('pickup')" class="info-card__store">
-              <AppIcon name="pin" :size="15" />
-              <span>{{ DEMO_STORE.name }} · {{ DEMO_STORE.address }}</span>
-            </p>
+            <div v-if="selectedSku.fulfillments.includes('pickup')" class="info-card__store-block">
+              <p v-if="optionsStore.store" class="info-card__store">
+                <AppIcon name="pin" :size="15" />
+                <span>
+                  {{ optionsStore.store.name }} · {{ optionsStore.store.address }} · 营业时间
+                  {{ optionsStore.store.hours }}
+                  <template v-if="optionsStore.store.closedNote">
+                    · {{ optionsStore.store.closedNote }}
+                  </template>
+                  · 电话 {{ optionsStore.store.phone }}
+                </span>
+              </p>
+              <p
+                v-else-if="optionsStore.error"
+                class="info-card__store info-card__store--muted"
+                role="status"
+              >
+                <AppIcon name="info" :size="15" />
+                <span>门店信息加载失败：{{ optionsStore.error }}</span>
+                <button
+                  type="button"
+                  class="btn btn--link btn--sm"
+                  @click="optionsStore.refresh()"
+                >
+                  重试
+                </button>
+              </p>
+              <p
+                v-else-if="optionsStore.loading || !optionsStore.loaded"
+                class="info-card__store info-card__store--muted"
+                role="status"
+              >
+                <AppIcon name="clock" :size="15" />
+                <span>正在读取门店信息…</span>
+              </p>
+              <p v-else class="info-card__store info-card__store--muted">
+                <AppIcon name="info" :size="15" />
+                <span>门店信息暂未配置，到店自取暂不可用。</span>
+              </p>
+            </div>
             <p v-if="selectedSku.fulfillments.includes('express')" class="info-card__foot">
-              {{ EXPRESS_SCOPE_TEXT }}。所选日期为预计发货日，不是到达日期，不承诺固定到达时间。
+              {{ EXPRESS_SCOPE_TEXT }}。
+              <template v-if="expressOptions">
+                {{ expressOptions.shippingLabel }}：{{ formatMoney(expressOptions.shippingFeeCents) }}；{{
+                  expressOptions.shipNote
+                }}
+              </template>
+              <template v-else>
+                所选日期为预计发货日，不是到达日期，不承诺固定到达时间；运费与寄送说明以结算页服务端配置为准。
+              </template>
             </p>
             <p class="info-card__foot">
               该商品只在「{{ product.channels.map((item) => CHANNELS[item].label).join(' / ') }}」通道上架。
@@ -545,7 +693,7 @@ watch(quantityMax, (max) => {
 
         <p class="detail-demo">
           <AppIcon name="info" :size="15" />
-          <span>{{ product.demoNote }} · {{ BRAND.demoNotice }}</span>
+          <span>{{ product.demoNote ? `${product.demoNote} · ` : '' }}{{ BRAND.demoNotice }}</span>
         </p>
 
         <div class="detail-back">
@@ -600,23 +748,54 @@ watch(quantityMax, (max) => {
   right: 16px;
   top: 16px;
   z-index: 1;
+  max-width: calc(100% - 32px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 .gallery-strip {
   margin-top: 12px;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.gallery-strip__note--single {
+  margin-top: 12px;
+}
+.gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 .gallery-thumb {
   flex: none;
-  width: 74px;
+  width: 78px;
   border-radius: 14px;
   overflow: hidden;
-  border: 2px solid var(--color-cocoa);
+  border: 2px solid var(--color-line-strong);
   background: var(--color-logo-bg);
   padding: 2px;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+.gallery-thumb:hover {
+  border-color: var(--color-cocoa-300);
+}
+.gallery-thumb.is-active {
+  border-color: var(--color-cocoa);
+  box-shadow: 0 0 0 2px rgba(135, 82, 45, 0.18);
+}
+.gallery-thumb:focus-visible {
+  outline: 3px solid var(--color-cocoa);
+  outline-offset: 2px;
 }
 .gallery-thumb img {
+  display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 4;
@@ -627,6 +806,8 @@ watch(quantityMax, (max) => {
   display: flex;
   align-items: flex-start;
   gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--color-text-soft);
@@ -1030,16 +1211,28 @@ watch(quantityMax, (max) => {
   margin-top: 11px;
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--color-cocoa-700);
   overflow-wrap: anywhere;
 }
+.info-card__store-block {
+  min-width: 0;
+}
+.info-card__store--muted {
+  color: var(--color-text-soft);
+}
 .info-card__store .app-icon {
   flex: none;
   margin-top: 2px;
   color: var(--color-cocoa);
+}
+.info-card__store .btn {
+  min-height: 28px;
+  padding: 0 6px;
+  font-size: 12.5px;
 }
 .fulfil-list {
   margin-top: 12px;

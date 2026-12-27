@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-label="商品图片暂缺">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FCEEDC"/>
+      <stop offset="1" stop-color="#F4E1C6"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="640" fill="url(#bg)"/>
+  <circle cx="640" cy="150" r="96" fill="#DE9954" opacity="0.18"/>
+  <path d="M0 500c150-58 280 24 420 8 160-18 260-64 380-34v166H0Z" fill="#7D7F4E" opacity="0.16"/>
+  <g fill="none" stroke="#87522D" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <path d="M290 270h220l26 190a24 24 0 0 1-24 26H288a24 24 0 0 1-24-26Z" fill="#FFF8EE"/>
+    <path d="M330 270v-34a70 70 0 0 1 140 0v34"/>
+  </g>
+  <g fill="#DE9954" opacity="0.6">
+    <path d="M400 320c14 22 14 44 0 66-14-22-14-44 0-66Z"/>
+    <path d="M372 352c18 4 32 18 38 40-22-4-36-18-38-40Z"/>
+    <path d="M428 352c-18 4-32 18-38 40 22-4 36-18 38-40Z"/>
+  </g>
+  <text x="400" y="566" text-anchor="middle" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="26" font-weight="600" fill="#87522D" opacity="0.55">暂无商品图片</text>
+</svg>

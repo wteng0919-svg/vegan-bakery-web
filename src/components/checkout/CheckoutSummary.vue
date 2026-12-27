@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BRAND } from '@/config/brand'
 import type { Quote, QuoteIssue } from '@/types'
-import { getProductImage } from '@/utils/assets'
 import { formatDiscount, formatMoney } from '@/utils/money'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppSpinner from '@/components/ui/AppSpinner.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -19,6 +18,7 @@ const props = withDefaults(
     disabledReason?: string
     channelLabel?: string
     fulfillmentLabel?: string
+    reservationMinutes?: number | null
   }>(),
   {
     error: null,
@@ -27,6 +27,7 @@ const props = withDefaults(
     disabledReason: '',
     channelLabel: '',
     fulfillmentLabel: '',
+    reservationMinutes: null,
   },
 )
 
@@ -92,6 +93,11 @@ const showSkeleton = computed(() => props.loading && !props.quote)
       @retry="emit('retry-quote')"
     />
 
+    <div v-else-if="!quote && disabledReason" class="summary-unavailable" role="status">
+      <AppIcon name="info" :size="16" />
+      <p>{{ disabledReason }}</p>
+    </div>
+
     <template v-else-if="quote">
       <p v-if="loading" class="summary__refreshing" role="status">
         <AppSpinner :size="14" label="正在更新金额…" />
@@ -103,13 +109,15 @@ const showSkeleton = computed(() => props.loading && !props.quote)
           :key="`${line.skuId}-${index}`"
           class="summary-item"
         >
-          <img
+          <ProductImage
             class="summary-item__img"
-            :src="getProductImage(line.imageKey)"
-            :alt="`${BRAND.name} ${line.productName} 商品插画（演示占位）`"
+            :image-url="line.imageUrl"
+            :image-key="line.imageKey"
+            :alt="`${line.productName} ${line.skuLabel}`"
             width="64"
             height="52"
             loading="lazy"
+            :data-testid="`summary-line-image-${index}`"
           />
           <div class="summary-item__main">
             <div class="summary-item__row">
@@ -205,7 +213,11 @@ const showSkeleton = computed(() => props.loading && !props.quote)
         </p>
         <p class="summary-submit__note">
           <AppIcon name="lock" :size="14" />
-          <span>提交订单后服务端将预占所选时段与库存；超时未支付将自动取消并释放预占。</span>
+          <span>
+            提交订单后服务端将预占所选时段与库存{{
+              reservationMinutes ? `（预占 ${reservationMinutes} 分钟，以订单预占到期时间为准）` : ''
+            }}；超时未支付将自动取消并释放预占。
+          </span>
         </p>
       </div>
     </template>
@@ -355,6 +367,25 @@ const showSkeleton = computed(() => props.loading && !props.quote)
   border-radius: 14px;
   background: var(--color-logo-bg);
   border: 1px solid var(--color-line);
+}
+.summary-unavailable {
+  margin-top: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--color-warn-bg);
+  border: 1px solid var(--color-line);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--color-warn);
+  overflow-wrap: anywhere;
+}
+.summary-unavailable .app-icon {
+  flex: none;
+  margin-top: 2px;
 }
 .summary-promo.is-unlocked {
   background: var(--color-success-bg);

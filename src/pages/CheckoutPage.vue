@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { BRAND } from '@/config/brand'
 import {
-  CANCEL_POLICY,
   CHANNELS,
-  DEMO_STORE,
-  EXPRESS_PROVINCES,
   EXPRESS_SCOPE_TEXT,
   FULFILLMENTS,
   LIMITS,
-  LOCAL_DELIVERY_REGIONS,
-  SLOT_QUERY_WINDOW_DAYS,
-  getDeliveryRegion,
+  isFulfillmentAllowed,
 } from '@/config/commerce'
 import {
   validateContactFields,
   validateExpressAddress,
   validateLocalDetail,
+  validateProvince,
   validateRegion,
 } from '@/domain/validation'
 import {
@@ -30,19 +26,22 @@ import {
 import { useCartStore } from '@/stores/cart'
 import { useChannelStore } from '@/stores/channel'
 import { useCheckoutStore } from '@/stores/checkout'
+import { useOptionsStore } from '@/stores/options'
 import { useUiStore } from '@/stores/ui'
 import type {
   AvailabilitySlot,
   CheckoutDraft,
-  FieldErrors,
   Fulfillment,
+  FieldErrors,
   Quote,
 } from '@/types'
 import { addDaysKey, todayKey } from '@/utils/date'
 import { createRequestId } from '@/utils/id'
 import { formatMoney } from '@/utils/money'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppSpinner from '@/components/ui/AppSpinner.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import ErrorState from '@/components/ui/ErrorState.vue'
 import SlotPicker from '@/components/checkout/SlotPicker.vue'
 import CheckoutSummary from '@/components/checkout/CheckoutSummary.vue'
 
@@ -50,6 +49,7 @@ const router = useRouter()
 const channelStore = useChannelStore()
 const cartStore = useCartStore()
 const checkoutStore = useCheckoutStore()
+const optionsStore = useOptionsStore()
 const ui = useUiStore()
 
 const draft = computed(() => checkoutStore.currentDraft)
@@ -65,19 +65,80 @@ const cartQtySignature = computed(() =>
     .join('|'),
 )
 
+/* ------------------------ 公共结算配置（/checkout/options） ------------------------ */
+const options = computed(() => optionsStore.options)
+const regions = computed(() => optionsStore.deliveryRegions)
+const expressOptions = computed(() => optionsStore.express)
+const expressProvinces = computed(() => expressOptions.value?.provinces ?? [])
+const booking = computed(() => optionsStore.booking)
+const windowDays = computed(() => booking.value?.windowDays ?? 0)
+const reservationMinutes = computed(() => booking.value?.reservationMinutes ?? 0)
+const currentPromotion = computed(() => optionsStore.promotionFor(channel.value))
+
+function defaultFulfillment(channelValue: typeof channel.value): Fulfillment {
+  return channelValue === 'local' ? 'pickup' : 'express'
+}
+
+const channelFulfillments = computed<Fulfillment[]>(() =>
+  channelConfig.value.fulfillments.filter(
+    (id): id is Fulfillment => !!FULFILLMENTS[id] && isFulfillmentAllowed(channel.value, id),
+  ),
+)
+
+function isFulfillmentEnabled(id: Fulfillment): boolean {
+  const opts = options.value
+  if (!opts) return false
+  if (!isFulfillmentAllowed(channel.value, id)) return false
+  if (id === 'pickup') return !!opts.store
+  if (id === 'local_delivery') return opts.deliveryRegions.length > 0
+  if (id === 'express') return opts.express.provinces.length > 0
+  return false
+}
+
+function fulfillmentDisabledReason(id: Fulfillment): string {
+  const opts = options.value
+  if (!opts) return '结算配置加载中，暂不可选择。'
+  if (id === 'pickup') return !opts.store ? '门店信息暂未配置，到店自取暂不可用。' : ''
+  if (id === 'local_delivery') {
+    return opts.deliveryRegions.length === 0 ? '当前暂无可配送片区，同城配送暂不可用。' : ''
+  }
+  if (id === 'express') {
+    return opts.express.provinces.length === 0 ? '当前暂无可寄送省份，全国寄送暂不可用。' : ''
+  }
+  return ''
+}
+
+const availableFulfillmentIds = computed<Fulfillment[]>(() =>
+  channelFulfillments.value.filter((id) => isFulfillmentEnabled(id)),
+)
+
+const noAvailableFulfillmentReason = computed(() => {
+  const opts = options.value
+  if (!opts) return ''
+  if (availableFulfillmentIds.value.length > 0) return ''
+  if (channel.value === 'express') return '当前暂无可寄送省份，全国寄送暂不可用。'
+  const parts: string[] = []
+  if (!opts.store) parts.push('门店信息暂未配置，到店自取暂不可用')
+  if (opts.deliveryRegions.length === 0) parts.push('当前暂无可配送片区，同城配送暂不可用')
+  return `${parts.join('；')}。暂时无法下单，请稍后重试或切换通道。`
+})
+
 const fulfillment = computed<Fulfillment>(() => {
   const current = draft.value.fulfillment
-  if (current && FULFILLMENTS[current] && FULFILLMENTS[current].channel === channel.value) {
-    return current
+  if (options.value) {
+    if (current && availableFulfillmentIds.value.includes(current)) return current
+    if (availableFulfillmentIds.value.length > 0) return availableFulfillmentIds.value[0]
   }
-  return channel.value === 'local' ? 'pickup' : 'express'
+  if (current && channelFulfillments.value.includes(current)) return current
+  return defaultFulfillment(channel.value)
 })
+const activeFulfillmentEnabled = computed(() => isFulfillmentEnabled(fulfillment.value))
 const fulfillmentConfig = computed(() => FULFILLMENTS[fulfillment.value])
-const allowedFulfillments = computed(() =>
-  channelConfig.value.fulfillments.map((id) => FULFILLMENTS[id]),
-)
+const fulfillmentOptions = computed(() => channelFulfillments.value.map((id) => FULFILLMENTS[id]))
 const region = computed(() =>
-  fulfillment.value === 'local_delivery' ? getDeliveryRegion(draft.value.regionId) : undefined,
+  fulfillment.value === 'local_delivery'
+    ? regions.value.find((item) => item.id === draft.value.regionId)
+    : undefined,
 )
 const contactLabel = computed(() => {
   if (fulfillment.value === 'express') return '收件人'
@@ -85,32 +146,63 @@ const contactLabel = computed(() => {
   return '联系人'
 })
 
+/** 履约方式卡片上的中性标签：不写死具体运费/满减金额，费用细节由 options/Quote 提供 */
+const fulfillmentBadge = computed<Record<Fulfillment, string>>(() => {
+  const opts = options.value
+  const localFee = opts?.deliveryRegions.length
+    ? Math.min(...opts.deliveryRegions.map((item) => item.feeCents))
+    : null
+  return {
+    pickup: opts?.store ? '门店自取' : '暂不可用',
+    local_delivery: localFee !== null ? `配送费 ${formatMoney(localFee)} 起` : '暂不可用',
+    express: opts?.express ? `${opts.express.shippingLabel} ${formatMoney(opts.express.shippingFeeCents)}` : '暂不可用',
+  }
+})
+
+const fulfillmentNotice = ref('')
+const regionNotice = ref('')
+const provinceNotice = ref('')
+const slotNotice = ref('')
+const provinceSelectValue = computed(() =>
+  expressProvinces.value.includes(draft.value.province) ? draft.value.province : '',
+)
+
 /* ------------------------------ 时段 ------------------------------ */
 const slots = ref<AvailabilitySlot[]>([])
 const slotsLoading = ref(false)
 const slotsError = ref<string | null>(null)
-const slotStaleNotice = ref(false)
 let slotsSeq = 0
+
+const scheduleReady = computed(() => {
+  if (!options.value) return false
+  if (!activeFulfillmentEnabled.value) return false
+  if (windowDays.value <= 0) return false
+  if (fulfillment.value === 'local_delivery' && !region.value) return false
+  return true
+})
 
 async function loadSlots(): Promise<void> {
   const seq = (slotsSeq += 1)
-  if (cartStore.isEmpty) {
+  if (cartStore.isEmpty || !scheduleReady.value) {
     slots.value = []
     slotsLoading.value = false
     slotsError.value = null
-    slotStaleNotice.value = false
     return
   }
   slotsLoading.value = true
   slotsError.value = null
+  const requestFulfillment = fulfillment.value
+  const requestRegionId =
+    requestFulfillment === 'local_delivery' ? draft.value.regionId : undefined
+  const requestWindowDays = windowDays.value
   try {
     const today = todayKey()
     const result = await availabilityService.getSlots({
       skuIds: skuIds.value,
-      fulfillment: fulfillment.value,
+      fulfillment: requestFulfillment,
       from: today,
-      to: addDaysKey(today, SLOT_QUERY_WINDOW_DAYS - 1),
-      regionId: fulfillment.value === 'local_delivery' ? draft.value.regionId : undefined,
+      to: addDaysKey(today, Math.max(1, requestWindowDays) - 1),
+      regionId: requestRegionId,
     })
     if (seq !== slotsSeq) return
     slots.value = result
@@ -119,9 +211,9 @@ async function loadSlots(): Promise<void> {
       const found = result.find((slot) => slot.id === current.slotId)
       if (!found || found.status !== 'open' || found.remaining < 1) {
         current.slotId = ''
-        slotStaleNotice.value = true
+        slotNotice.value = '原来选择的时段已失效，已为你清空，请重新选择日期与时段。'
       } else {
-        slotStaleNotice.value = false
+        if (slotNotice.value.startsWith('原来选择的时段已失效')) slotNotice.value = ''
       }
     }
   } catch (err) {
@@ -171,8 +263,12 @@ function computeErrors(): FieldErrors {
     }),
   )
 
+  if (options.value && !activeFulfillmentEnabled.value) {
+    errors.fulfillment = noAvailableFulfillmentReason.value || '当前暂无可用的履约方式'
+  }
+
   if (fulfillment.value === 'local_delivery') {
-    const regionError = validateRegion(current.regionId)
+    const regionError = validateRegion(current.regionId, regions.value)
     if (regionError) errors.regionId = regionError
     const detailError = validateLocalDetail(current.localDetail)
     if (detailError) errors.localDetail = detailError
@@ -186,6 +282,8 @@ function computeErrors(): FieldErrors {
         expressDetail: current.expressDetail,
       }),
     )
+    const provinceError = validateProvince(current.province, expressProvinces.value)
+    if (provinceError) errors.province = provinceError
   }
 
   if (!current.slotId) {
@@ -213,12 +311,29 @@ const fieldErrors = displayErrors
 const quote = ref<Quote | null>(null)
 const quoteLoading = ref(false)
 const quoteError = ref<string | null>(null)
+const quoteContext = ref('')
 let quoteSeq = 0
+
+const quoteContextKey = computed(() =>
+  [
+    channel.value,
+    fulfillment.value,
+    fulfillment.value === 'local_delivery' ? draft.value.regionId : '',
+  ].join('|'),
+)
+
+const quoteReady = computed(() => {
+  if (!options.value) return false
+  if (!activeFulfillmentEnabled.value) return false
+  if (fulfillment.value === 'local_delivery' && !region.value) return false
+  return true
+})
 
 const validQuote = computed(() => {
   const current = quote.value
   if (!current) return null
   if (current.channel !== channel.value || current.fulfillment !== fulfillment.value) return null
+  if (quoteContext.value !== quoteContextKey.value) return null
   return current
 })
 
@@ -297,12 +412,21 @@ const currentSubmissionSignature = computed(() => submissionSignature(buildDraft
 
 async function refreshQuote(): Promise<void> {
   const seq = (quoteSeq += 1)
+  if (!quoteReady.value) {
+    quote.value = null
+    quoteLoading.value = false
+    quoteError.value = null
+    quoteContext.value = ''
+    return
+  }
   quoteLoading.value = true
   quoteError.value = null
+  const requestContext = quoteContextKey.value
   try {
     const result = await checkoutService.quote(buildDraft())
     if (seq !== quoteSeq) return
     quote.value = result
+    quoteContext.value = requestContext
   } catch (err) {
     if (seq !== quoteSeq) return
     quoteError.value = getErrorMessage(err, '订单金额计算失败，请稍后重试')
@@ -313,6 +437,8 @@ async function refreshQuote(): Promise<void> {
 
 const scheduleKey = computed(() =>
   [
+    options.value ? 'opts' : 'no-opts',
+    windowDays.value,
     channel.value,
     fulfillment.value,
     fulfillment.value === 'local_delivery' ? draft.value.regionId : '',
@@ -322,6 +448,7 @@ const scheduleKey = computed(() =>
 
 const quoteKey = computed(() =>
   [
+    optionsStore.revision,
     channel.value,
     fulfillment.value,
     fulfillment.value === 'local_delivery' ? draft.value.regionId : '',
@@ -329,6 +456,91 @@ const quoteKey = computed(() =>
     cartQtySignature.value,
   ].join('|'),
 )
+
+/* ------------------------ 按最新配置校正草稿与提示 ------------------------ */
+function reconcileDraftWithOptions(): void {
+  const opts = options.value
+  if (!opts || submitting.value) return
+
+  const currentChannel = channel.value
+  const channelDraft = checkoutStore.getDraft(currentChannel)
+
+  /* 同城配送片区：停用/缺失时自动切到首个可用片区并清空旧 slot */
+  const localDraft = checkoutStore.getDraft('local')
+  const regionList = regions.value
+  if (regionList.length === 0) {
+    if (localDraft.regionId || localDraft.slotId) {
+      const hadSlot = !!localDraft.slotId
+      localDraft.regionId = ''
+      if (currentChannel === 'local' && localDraft.slotId) localDraft.slotId = ''
+      regionNotice.value = '当前暂无可配送片区，同城配送暂不可用。'
+      if (hadSlot && currentChannel === 'local' && localDraft.fulfillment === 'local_delivery') {
+        slotNotice.value = '原配送片区已不可用，请重新选择日期与时段。'
+      }
+    }
+  } else {
+    const stillValid = regionList.some((item) => item.id === localDraft.regionId)
+    if (!stillValid) {
+      const previous = localDraft.regionId
+      const first = regionList[0]
+      localDraft.regionId = first.id
+      if (previous) {
+        regionNotice.value = `原配送片区已停用，已为你切换到「${first.name}」，请重新确认并选择时段。`
+        if (localDraft.slotId) {
+          localDraft.slotId = ''
+          slotNotice.value = '配送片区已变更，请重新选择日期与时段。'
+        }
+      } else {
+        regionNotice.value = ''
+      }
+    } else if (regionNotice.value) {
+      regionNotice.value = ''
+    }
+  }
+
+  /* 全国寄送省份：停用/无效时清空并提示 */
+  const expressDraft = checkoutStore.getDraft('express')
+  const provinces = opts.express.provinces
+  if (expressDraft.province && !provinces.includes(expressDraft.province)) {
+    expressDraft.province = ''
+    provinceNotice.value = '原选择的省份当前暂不支持寄送，已为你清空，请重新选择省份。'
+  } else if (!expressDraft.province || provinces.includes(expressDraft.province)) {
+    if (provinceNotice.value && (!expressDraft.province || provinces.includes(expressDraft.province))) {
+      provinceNotice.value = ''
+    }
+  }
+
+  /* 履约方式：当前草稿的履约方式已不可用时切到可选方式并提示 */
+  const enabledForChannel = (id: Fulfillment): boolean => {
+    if (!isFulfillmentAllowed(currentChannel, id)) return false
+    if (id === 'pickup') return !!opts.store
+    if (id === 'local_delivery') return opts.deliveryRegions.length > 0
+    if (id === 'express') return provinces.length > 0
+    return false
+  }
+  const previousFulfillment = channelDraft.fulfillment
+  if (previousFulfillment && !enabledForChannel(previousFulfillment)) {
+    const next = channelConfig.value.fulfillments.find((id) => enabledForChannel(id))
+    if (next) {
+      channelDraft.fulfillment = next
+      if (channelDraft.slotId) {
+        channelDraft.slotId = ''
+        slotNotice.value = '履约方式已变更，请重新选择日期与时段。'
+      }
+      if (previousFulfillment === 'pickup' && next === 'local_delivery') {
+        fulfillmentNotice.value = '门店信息暂未配置，到店自取暂不可用，已为你切换到同城配送。'
+      } else if (previousFulfillment === 'local_delivery' && next === 'pickup') {
+        fulfillmentNotice.value = '当前暂无可配送片区，同城配送暂不可用，已为你切换到到店自取。'
+      } else {
+        fulfillmentNotice.value = ''
+      }
+    } else {
+      fulfillmentNotice.value = ''
+    }
+  } else if (fulfillmentNotice.value) {
+    fulfillmentNotice.value = ''
+  }
+}
 
 watch(
   scheduleKey,
@@ -347,13 +559,38 @@ watch(
 )
 
 watch(
+  () => options.value,
+  () => {
+    if (!options.value) {
+      // 配置加载失败/清空时，同时作废旧 Quote 与旧时段，避免残留上一份配置结果
+      quoteSeq += 1
+      quote.value = null
+      quoteLoading.value = false
+      quoteError.value = null
+      quoteContext.value = ''
+      slotsSeq += 1
+      slots.value = []
+      slotsLoading.value = false
+      slotsError.value = null
+      return
+    }
+    reconcileDraftWithOptions()
+  },
+  { flush: 'sync' },
+)
+
+watch(
   () => channel.value,
   () => {
     touched.value = {}
     serverErrors.value = {}
     submitAttempted.value = false
     pendingRequest.value = null
-    slotStaleNotice.value = false
+    slotNotice.value = ''
+    fulfillmentNotice.value = ''
+    regionNotice.value = ''
+    provinceNotice.value = ''
+    reconcileDraftWithOptions()
   },
 )
 
@@ -412,7 +649,7 @@ function onPhoneInput(event: Event): void {
   clearServerError('contactPhone')
 }
 
-function onSimpleFieldInput(field: 'province' | 'city' | 'district', event: Event): void {
+function onSimpleFieldInput(field: 'city' | 'district', event: Event): void {
   const value = (event.target as HTMLInputElement | HTMLSelectElement).value
   draft.value[field] = value
   clearServerError(field)
@@ -439,27 +676,39 @@ function selectFulfillment(next: Fulfillment): void {
   if (submitting.value) return
   if (!channelConfig.value.fulfillments.includes(next)) return
   if (next === fulfillment.value) return
+  if (!isFulfillmentEnabled(next)) return
+  const hadSlot = !!draft.value.slotId
   draft.value.fulfillment = next
   draft.value.slotId = ''
-  slotStaleNotice.value = false
+  slotNotice.value = hadSlot ? '已切换履约方式，请重新选择日期与时段。' : ''
   resetDraftErrors()
 }
 
 function onRegionChange(event: Event): void {
   if (submitting.value) return
   const value = (event.target as HTMLSelectElement).value
-  if (!getDeliveryRegion(value)) return
+  if (!regions.value.some((item) => item.id === value)) return
   if (value === draft.value.regionId) return
+  const hadSlot = !!draft.value.slotId
   draft.value.regionId = value
   draft.value.slotId = ''
-  slotStaleNotice.value = false
+  regionNotice.value = ''
+  slotNotice.value = hadSlot ? '已切换配送片区，请重新选择日期与时段。' : ''
   clearServerError('regionId')
   clearServerError('slot')
 }
 
+function onProvinceChange(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  if (!expressProvinces.value.includes(value)) return
+  draft.value.province = value
+  provinceNotice.value = ''
+  clearServerError('province')
+}
+
 function onSlotChange(value: string): void {
   draft.value.slotId = value
-  slotStaleNotice.value = false
+  slotNotice.value = ''
   markTouched('slot')
   clearServerError('slot')
 }
@@ -475,13 +724,18 @@ function fillDemoData(): void {
   draft.value.contactName = '演示顾客'
   draft.value.contactPhone = '13800000000'
   if (fulfillment.value === 'local_delivery') {
-    if (!getDeliveryRegion(draft.value.regionId)) draft.value.regionId = 'near'
+    if (!regions.value.some((item) => item.id === draft.value.regionId)) {
+      draft.value.regionId = regions.value[0]?.id ?? ''
+    }
     draft.value.localDetail = '演示路 8 号 2 单元 101 室（虚构地址）'
   } else if (fulfillment.value === 'express') {
-    draft.value.province = '陕西省'
-    draft.value.city = '西安市'
+    const provinces = expressProvinces.value
+    const preferred = provinces.includes('陕西省') ? '陕西省' : (provinces[0] ?? '')
+    draft.value.province = preferred
+    draft.value.city = preferred === '陕西省' ? '西安市' : '示例市'
     draft.value.district = '演示区'
     draft.value.expressDetail = '演示路 8 号 2 单元 101 室（虚构地址）'
+    provinceNotice.value = ''
   }
   clearServerErrors()
   resetDraftErrors()
@@ -496,6 +750,10 @@ function fillDemoData(): void {
 const canSubmit = computed(() => {
   if (submitting.value) return false
   if (cartStore.isEmpty) return false
+  if (!options.value || !optionsStore.loaded || optionsStore.loading) return false
+  if (!activeFulfillmentEnabled.value) return false
+  if (fulfillment.value === 'local_delivery' && !region.value) return false
+  if (!scheduleReady.value) return false
   if (slotsLoading.value || slotsError.value) return false
   if (!validQuote.value || quoteLoading.value || quoteError.value) return false
   if (!validQuote.value.eligible) return false
@@ -506,11 +764,18 @@ const summaryDisabled = computed(() => !canSubmit.value)
 
 const disabledReason = computed(() => {
   if (submitting.value || cartStore.isEmpty) return ''
+  if (optionsStore.error) return '结算配置加载失败，请重新加载配置'
+  if (!options.value) return '正在加载结算配置…'
+  if (optionsStore.loading) return '正在刷新结算配置…'
+  if (!activeFulfillmentEnabled.value) {
+    return noAvailableFulfillmentReason.value || '当前暂无可用的履约方式'
+  }
+  if (fulfillment.value === 'local_delivery' && !region.value) return '请选择有效的配送片区'
   if (quoteError.value) return '订单金额计算失败，请点击摘要中的「重新计算」'
   if (!validQuote.value || quoteLoading.value) return '正在核对商品、时段与金额…'
   const errors = liveErrors.value
   if (errors.contactName || errors.contactPhone) return '请先完善联系人姓名与手机号'
-  if (errors.regionId) return '请选择有效的配送片区'
+  if (errors.regionId) return errors.regionId
   if (errors.localDetail || errors.expressDetail || errors.province || errors.city || errors.district) {
     return '请完善配送 / 收件地址（详细地址至少 5 个字）'
   }
@@ -561,6 +826,7 @@ async function handleSubmit(): Promise<void> {
     const firstField = [
       'contactName',
       'contactPhone',
+      'fulfillment',
       'regionId',
       'localDetail',
       'province',
@@ -639,6 +905,14 @@ async function handleSubmit(): Promise<void> {
 }
 
 /* ------------------------------ 其他导航 ------------------------------ */
+function retrySummary(): void {
+  if (optionsStore.error && !options.value) {
+    void optionsStore.refresh()
+    return
+  }
+  void refreshQuote()
+}
+
 function goBack(): void {
   if (window.history.length > 1) router.back()
   else void router.push('/')
@@ -647,6 +921,28 @@ function goBack(): void {
 async function goShop(): Promise<void> {
   await router.push({ path: '/', hash: '#products' })
 }
+
+/* ------------------------ 进入 / 重新聚焦时刷新配置 ------------------------ */
+function refreshOptionsOnFocus(): void {
+  void optionsStore.refresh()
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'visible') {
+    void optionsStore.refresh()
+  }
+}
+
+onMounted(() => {
+  void optionsStore.refresh()
+  window.addEventListener('focus', refreshOptionsOnFocus)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', refreshOptionsOnFocus)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 </script>
 
 <template>
@@ -696,6 +992,33 @@ async function goShop(): Promise<void> {
 
       <div v-else class="checkout-layout">
         <form id="checkout-form" class="checkout-main" novalidate @submit.prevent="handleSubmit">
+          <!-- 公共结算配置加载 / 失败状态：不回退旧静态配置 -->
+          <section
+            v-if="optionsStore.error && !options"
+            class="panel checkout-card checkout-options-state"
+            aria-label="结算配置加载失败"
+          >
+            <ErrorState
+              compact
+              title="结算配置没有加载出来"
+              :message="optionsStore.error"
+              retry-label="重新加载配置"
+              @retry="optionsStore.refresh()"
+            />
+          </section>
+          <section
+            v-else-if="!options"
+            class="panel checkout-card checkout-options-state"
+            role="status"
+            aria-live="polite"
+          >
+            <AppSpinner :size="20" label="正在加载结算配置…" />
+            <p class="checkout-options-state__text">
+              正在读取门店、配送片区、寄送省份、满减与取消说明等公共结算配置…
+            </p>
+          </section>
+
+          <template v-else>
           <!-- 当前通道提示 -->
           <div class="checkout-channel" :class="`checkout-channel--${channel}`" aria-live="polite">
             <span class="checkout-channel__icon">
@@ -712,6 +1035,10 @@ async function goShop(): Promise<void> {
                     ? EXPRESS_SCOPE_TEXT + '；鲜作蛋糕不会进入本订单。'
                     : '支持到店自取或西安同城配送；订单只包含西安鲜作通道商品。'
                 }}
+              </p>
+              <p v-if="currentPromotion" class="checkout-channel__promo">
+                <AppIcon name="sparkles" :size="14" />
+                <span>当前优惠：{{ currentPromotion.label }}（实际优惠以右侧服务端试算为准）</span>
               </p>
             </div>
           </div>
@@ -823,90 +1150,130 @@ async function goShop(): Promise<void> {
 
             <div class="fulfil-options" role="radiogroup" aria-labelledby="fulfillment-title">
               <label
-                v-for="option in allowedFulfillments"
+                v-for="option in fulfillmentOptions"
                 :key="option.id"
                 class="fulfil-option"
-                :class="{ 'is-selected': fulfillment === option.id }"
+                :class="{
+                  'is-selected': fulfillment === option.id && isFulfillmentEnabled(option.id),
+                  'is-disabled': !isFulfillmentEnabled(option.id),
+                }"
+                :aria-disabled="!isFulfillmentEnabled(option.id)"
+                :data-fulfillment="option.id"
               >
                 <input
                   class="sr-only"
                   type="radio"
                   name="fulfillment"
                   :value="option.id"
-                  :checked="fulfillment === option.id"
-                  :disabled="submitting"
+                  :checked="fulfillment === option.id && isFulfillmentEnabled(option.id)"
+                  :disabled="submitting || !isFulfillmentEnabled(option.id)"
                   @change="selectFulfillment(option.id)"
                 />
                 <span class="fulfil-option__icon"><AppIcon :name="option.icon" :size="21" /></span>
                 <span class="fulfil-option__body">
                   <span class="fulfil-option__top">
                     <strong>{{ option.label }}</strong>
-                    <span class="badge badge--wheat-soft">{{ option.feeNote }}</span>
+                    <span
+                      class="badge"
+                      :class="isFulfillmentEnabled(option.id) ? 'badge--wheat-soft' : 'badge--surface'"
+                    >
+                      {{ isFulfillmentEnabled(option.id) ? fulfillmentBadge[option.id] : '暂不可用' }}
+                    </span>
                   </span>
-                  <small>{{ option.description }}</small>
+                  <small v-if="!isFulfillmentEnabled(option.id)">
+                    {{ fulfillmentDisabledReason(option.id) }}
+                  </small>
+                  <small v-else>{{ option.description }}</small>
                 </span>
                 <span class="fulfil-option__dot" aria-hidden="true" />
               </label>
+            </div>
+            <div
+              v-if="fulfillmentNotice"
+              class="notice notice--warn checkout-inline-notice"
+              role="status"
+            >
+              <AppIcon name="info" :size="16" class="notice__icon" />
+              <span>{{ fulfillmentNotice }}</span>
+            </div>
+            <div
+              v-if="noAvailableFulfillmentReason"
+              class="notice notice--warn checkout-inline-notice"
+              role="alert"
+            >
+              <AppIcon name="info" :size="16" class="notice__icon" />
+              <span>{{ noAvailableFulfillmentReason }}</span>
             </div>
             <p v-if="fieldErrors.fulfillment" class="field__error checkout-field-error" role="alert">
               <AppIcon name="circle-alert" :size="14" />
               <span>{{ fieldErrors.fulfillment }}</span>
             </p>
 
-            <!-- 西安到店自取：演示门店 -->
-            <div v-if="fulfillment === 'pickup'" class="store-card">
+            <!-- 西安到店自取：门店来自 /checkout/options -->
+            <div
+              v-if="fulfillment === 'pickup' && optionsStore.store"
+              class="store-card"
+              data-testid="store-card"
+            >
               <div class="store-card__head">
                 <span class="store-card__icon"><AppIcon name="store" :size="22" /></span>
                 <div>
-                  <h3 class="store-card__name">{{ DEMO_STORE.name }}</h3>
-                  <span class="badge badge--warn">{{ DEMO_STORE.tag }}</span>
+                  <h3 class="store-card__name">{{ optionsStore.store.name }}</h3>
+                  <span class="badge badge--surface">当前自取门店</span>
                 </div>
               </div>
               <dl class="store-card__list">
                 <div>
                   <dt><AppIcon name="pin" :size="15" /> 门店地址</dt>
-                  <dd>{{ DEMO_STORE.address }}</dd>
+                  <dd>{{ optionsStore.store.address }}</dd>
                 </div>
                 <div>
                   <dt><AppIcon name="clock" :size="15" /> 营业时间</dt>
-                  <dd>{{ DEMO_STORE.hours }} · {{ DEMO_STORE.closedNote }}</dd>
+                  <dd>
+                    {{ optionsStore.store.hours }}
+                    <template v-if="optionsStore.store.closedNote">
+                      · {{ optionsStore.store.closedNote }}
+                    </template>
+                  </dd>
                 </div>
                 <div>
                   <dt><AppIcon name="phone" :size="15" /> 联系电话</dt>
-                  <dd>{{ DEMO_STORE.phone }}</dd>
+                  <dd>{{ optionsStore.store.phone }}</dd>
                 </div>
               </dl>
               <p class="store-card__note">
                 <AppIcon name="info" :size="14" />
-                <span>以上为演示门店展示配置（待后端提供 /checkout/options 后移除本地配置）；到店自取免配送费。</span>
+                <span>
+                  门店信息来自服务端公共结算配置；商品金额、运费与预占以提交时的服务端试算和订单为准。
+                </span>
               </p>
             </div>
 
             <!-- 西安同城配送 -->
-            <div v-else-if="fulfillment === 'local_delivery'" class="address-block">
+            <div
+              v-else-if="fulfillment === 'local_delivery' && regions.length"
+              class="address-block"
+            >
               <div class="form-grid">
                 <div class="field">
                   <label class="field__label" for="checkout-region">
-                    演示配送片区
+                    配送片区
                     <span class="field__req" aria-hidden="true">*</span>
                   </label>
                   <div class="select-wrap">
                     <select
                       id="checkout-region"
                       class="select"
-                      :value="draft.regionId"
+                      :value="region ? draft.regionId : ''"
                       :disabled="submitting"
                       :aria-invalid="!!fieldErrors.regionId"
                       aria-describedby="checkout-region-hint"
                       @change="onRegionChange"
                       @blur="onBlurField('regionId')"
                     >
-                      <option
-                        v-for="item in LOCAL_DELIVERY_REGIONS"
-                        :key="item.id"
-                        :value="item.id"
-                      >
-                        {{ item.name }}
+                      <option value="" disabled>请选择配送片区</option>
+                      <option v-for="item in regions" :key="item.id" :value="item.id">
+                        {{ item.name }} · 配送费 {{ formatMoney(item.feeCents) }}
                       </option>
                     </select>
                     <AppIcon name="chevron-down" :size="18" class="select-wrap__arrow" />
@@ -915,8 +1282,21 @@ async function goShop(): Promise<void> {
                     <AppIcon name="circle-alert" :size="14" />
                     <span>{{ fieldErrors.regionId }}</span>
                   </p>
+                  <p
+                    v-if="regionNotice"
+                    class="field__hint field__hint--notice"
+                    role="status"
+                  >
+                    {{ regionNotice }}
+                  </p>
                   <p id="checkout-region-hint" class="field__hint">
-                    {{ region?.description }}。配送费、优惠与时段余量均以服务端试算和时段查询结果为准。<!-- TODO(backend): 待后端提供 /checkout/options 后移除本地片区配置 -->
+                    <template v-if="region">
+                      {{ region.description }}。当前片区展示配送费
+                      {{ formatMoney(region.feeCents) }}；最终运费、优惠与总额以服务端试算为准，时段余量以时段查询结果为准。
+                    </template>
+                    <template v-else>
+                      请选择配送片区；最终运费、优惠与总额以服务端试算为准。
+                    </template>
                   </p>
                 </div>
 
@@ -948,18 +1328,27 @@ async function goShop(): Promise<void> {
                     <span>{{ fieldErrors.localDetail }}</span>
                   </p>
                   <p v-else id="checkout-local-detail-hint" class="field__hint">
-                    请写清楼栋、单元或门牌，5–80 个字。配送范围与地址均为虚构演示。
+                    请写清楼栋、单元或门牌，5–80 个字。配送片区以当前可用列表为准。
                   </p>
                 </div>
               </div>
             </div>
 
             <!-- 全国寄送地址 -->
-            <div v-else class="address-block">
+            <div
+              v-else-if="fulfillment === 'express' && expressOptions"
+              class="address-block"
+            >
               <div class="notice notice--green express-banner">
                 <AppIcon name="truck" :size="17" class="notice__icon" />
                 <span>
-                  <strong>{{ EXPRESS_SCOPE_TEXT }}</strong>。运费与优惠以右侧服务端实时试算为准；预计发货日期在下方选择，不承诺固定到达日。
+                  <strong>{{ EXPRESS_SCOPE_TEXT }}</strong>。
+                  <template v-if="expressProvinces.length">
+                    运费标准：{{ expressOptions.shippingLabel }}
+                    {{ formatMoney(expressOptions.shippingFeeCents) }}；{{ expressOptions.shipNote }}
+                  </template>
+                  <template v-else>当前暂无可寄送省份。</template>
+                  运费与优惠以右侧服务端实时试算为准；预计发货日期在下方选择，不承诺固定到达日。
                 </span>
               </div>
               <div class="form-grid address-grid">
@@ -971,14 +1360,14 @@ async function goShop(): Promise<void> {
                     <select
                       id="checkout-province"
                       class="select"
-                      :value="draft.province"
-                      :disabled="submitting"
+                      :value="provinceSelectValue"
+                      :disabled="submitting || !expressProvinces.length"
                       :aria-invalid="!!fieldErrors.province"
-                      @change="onSimpleFieldInput('province', $event)"
+                      @change="onProvinceChange"
                       @blur="onBlurField('province')"
                     >
                       <option value="" disabled>请选择省份</option>
-                      <option v-for="province in EXPRESS_PROVINCES" :key="province" :value="province">
+                      <option v-for="province in expressProvinces" :key="province" :value="province">
                         {{ province }}
                       </option>
                     </select>
@@ -987,6 +1376,13 @@ async function goShop(): Promise<void> {
                   <p v-if="fieldErrors.province" class="field__error" role="alert">
                     <AppIcon name="circle-alert" :size="14" />
                     <span>{{ fieldErrors.province }}</span>
+                  </p>
+                  <p
+                    v-if="provinceNotice"
+                    class="field__hint field__hint--notice"
+                    role="status"
+                  >
+                    {{ provinceNotice }}
                   </p>
                 </div>
 
@@ -1073,7 +1469,11 @@ async function goShop(): Promise<void> {
                 <div>
                   <h2 id="slot-title" class="checkout-card__title">{{ fulfillmentConfig.scheduleTitle }}</h2>
                   <p class="checkout-card__sub">
-                    {{ fulfillmentConfig.scheduleHint }} 当前查询未来七天的可预约时段，余量与状态以服务端返回为准。
+                    {{ fulfillmentConfig.scheduleHint }}
+                    <template v-if="windowDays > 0">
+                      当前可查询未来 {{ windowDays }} 天的可预约时段，余量与状态以服务端返回为准。
+                    </template>
+                    <template v-else>余量与状态以服务端返回为准。</template>
                   </p>
                 </div>
               </div>
@@ -1087,7 +1487,9 @@ async function goShop(): Promise<void> {
               :load-error="slotsError"
               :error="slotError"
               :disabled="submitting"
-              :stale-notice="slotStaleNotice"
+              :notice="slotNotice"
+              :window-days="windowDays"
+              :reservation-minutes="reservationMinutes"
               @update:model-value="onSlotChange"
               @retry="loadSlots"
             />
@@ -1118,7 +1520,8 @@ async function goShop(): Promise<void> {
                 />
                 <span class="checkbox__box" aria-hidden="true" />
                 <span class="checkbox__text">
-                  我已阅读并同意<strong>《下单说明》</strong>：商品、金额与可预约时段以服务端返回为准；提交订单后服务端会预占所选时段与商品库存，请在预占到期前完成支付，超时未支付订单将自动取消并释放预占。
+                  我已阅读并同意<strong>《下单说明》</strong>：商品、金额与可预约时段以服务端返回为准；提交订单后服务端会预占所选时段与商品库存（预占时长
+                  {{ reservationMinutes }} 分钟，以订单预占到期时间为准），请在预占到期前完成支付，超时未支付订单将自动取消并释放预占。
                 </span>
               </label>
               <p
@@ -1140,26 +1543,28 @@ async function goShop(): Promise<void> {
                 <AppIcon name="shield" :size="17" />
                 <span>取消与退款说明</span>
               </h3>
-              <p class="policy-box__text">{{ CANCEL_POLICY.full }}</p>
+              <p class="policy-box__text">{{ optionsStore.cancellation?.full }}</p>
             </div>
           </section>
 
           <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">提交订单</button>
+          </template>
         </form>
 
         <div id="checkout-summary-anchor" class="checkout-aside">
           <CheckoutSummary
             :quote="validQuote"
-            :loading="quoteLoading || (!!quote && !validQuote)"
-            :error="quoteError"
+            :loading="quoteLoading || optionsStore.loading || (!!quote && !validQuote)"
+            :error="quoteError || (optionsStore.error ? `结算配置加载失败：${optionsStore.error}` : null)"
             :submitting="submitting"
             :disabled="summaryDisabled"
             :submit-label="submitLabel"
             :disabled-reason="disabledReason"
             :channel-label="channelConfig.label"
             :fulfillment-label="fulfillmentConfig.label"
+            :reservation-minutes="reservationMinutes || null"
             @submit="handleSubmit"
-            @retry-quote="refreshQuote"
+            @retry-quote="retrySummary"
           />
           <p class="checkout-aside__brand">
             <AppIcon name="leaf" :size="15" />
@@ -1396,6 +1801,44 @@ async function goShop(): Promise<void> {
 .checkout-field-error {
   margin-top: 10px;
 }
+.checkout-options-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 20px;
+  text-align: center;
+}
+.checkout-options-state__text {
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-text-soft);
+  overflow-wrap: anywhere;
+}
+.checkout-channel__promo {
+  margin-top: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--color-cocoa-700);
+  overflow-wrap: anywhere;
+}
+.checkout-channel__promo .app-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-wheat-strong);
+}
+.checkout-inline-notice {
+  margin-top: 12px;
+}
+.field__hint--notice {
+  color: var(--color-cocoa-700);
+  font-weight: 700;
+}
 
 /* 履约方式 */
 .fulfil-options {
@@ -1427,6 +1870,19 @@ async function goShop(): Promise<void> {
   background: var(--color-wheat-wash);
   box-shadow: inset 0 0 0 1px var(--color-cocoa);
 }
+.fulfil-option.is-disabled,
+.fulfil-option.is-disabled:hover {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--color-line-strong);
+  background: #f3ece3;
+  opacity: 0.78;
+  box-shadow: none;
+}
+.fulfil-option.is-disabled .fulfil-option__icon {
+  background: #eadfd2;
+  color: #7a6654;
+}
 .fulfil-option:has(input:focus-visible) {
   outline: 3px solid var(--color-cocoa);
   outline-offset: 2px;
@@ -1450,6 +1906,12 @@ async function goShop(): Promise<void> {
   align-items: center;
   flex-wrap: wrap;
   gap: 5px 7px;
+}
+.fulfil-option__top .badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .fulfil-option__top strong {
   font-size: 15px;

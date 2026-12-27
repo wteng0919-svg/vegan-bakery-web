@@ -1,3 +1,5 @@
+> **已过时（2026-12-27 更新）**：本文是上一轮“接入 FastAPI”时的过程记录。其中“本地片区 near/south/north 与门店仅作为展示配置”“待后端提供 /checkout/options 后移除”“15 分钟固定预占文案”等说明已被本轮升级取代：现在分类、图片、门店、配送片区、寄送省份/运费、满减、预约窗口、预占分钟数与取消说明均来自后端 `/categories`、`/checkout/options` 与 `/checkout/quote`，`/media` 也已代理到后端。最新数据流、图片回退规则与验证结果请以 [README.md](README.md) 为准。
+
 已完成前后端真实联调改造，未修改后端代码或 MySQL。
 
 
@@ -56,7 +58,7 @@
 
 &#x20;   - 删除“演示预置订单”分支及旧本地订单说明
 
-&#x20;   - 结算说明改为真实预占、15 分钟超时释放（以后端 reservationExpiresAt 为准）
+&#x20;   - 结算说明改为真实预占与超时释放（预占分钟数现来自 `/checkout/options` 的 `booking.reservationMinutes`，到期时间以后端 `reservationExpiresAt` 为准）
 
 &#x20;   - 订单详情新增预占到期提示、取消原因及后台返回的物流公司/快递单号/发货时间
 
@@ -82,7 +84,7 @@
 
 &#x20;   - 删除“演示预置订单”分支及旧本地订单说明
 
-&#x20;   - 结算说明改为真实预占、15 分钟超时释放（以后端 reservationExpiresAt 为准）
+&#x20;   - 结算说明改为真实预占与超时释放（预占分钟数现来自 `/checkout/options` 的 `booking.reservationMinutes`，到期时间以后端 `reservationExpiresAt` 为准）
 
 &#x20;   - 订单详情新增预占到期提示、取消原因及后台返回的物流公司/快递单号/发货时间
 
@@ -90,7 +92,7 @@
 
 &#x20;   - 本地片区 near/south/north 与门店仅保留为展示配置并标注 TODO：待后端提供 /checkout/options 后移除；价格、运费、优惠、余量、总额均以 Quote
 
-&#x20;     / availability / Order 为准
+&#x20;     / availability / Order 为准 —— **已过时**：2026-12-27 已删除上述本地展示配置，改为读取 `GET /api/v1/checkout/options`，详见 README.md。
 
 &#x20;   - 更新 README.md 中的架构、联调、存储及验证说明
 

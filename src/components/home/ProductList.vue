@@ -26,11 +26,8 @@ const emptyTitle = computed(() =>
 )
 
 const emptyDescription = computed(() => {
-  if (props.channel === 'express' && (props.category === 'cake' || props.category === 'dessert')) {
-    return '全国寄送通道仅提供适合常温运输的烘焙好物，鲜作蛋糕与甜点只在西安鲜作通道上架。'
-  }
-  if (props.channel === 'local' && props.category === 'bakery') {
-    return '西安鲜作通道专注预约制鲜作与甜点，常温烘焙好物请到全国寄送通道查看。'
+  if (props.channel === 'express') {
+    return '这个分类暂时没有可寄送的常温商品。全国寄送通道仅提供适合常温运输的烘焙好物，换个分类或切换到西安鲜作通道看看吧。'
   }
   return '这个分类暂时没有上架的烘焙，换个分类或切换通道看看吧。'
 })

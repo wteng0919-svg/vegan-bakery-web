@@ -1,5 +1,5 @@
-import { LIMITS, getDeliveryRegion } from '@/config/commerce'
-import type { AddressInput, ContactInput, FieldErrors } from '@/types'
+import { LIMITS } from '@/config/commerce'
+import type { AddressInput, ContactInput, DeliveryRegion, FieldErrors } from '@/types'
 
 export function validateContactName(value: string | undefined): string | null {
   const name = (value ?? '').trim()
@@ -23,10 +23,25 @@ export function validateLocalDetail(value: string | undefined): string | null {
   return null
 }
 
-export function validateRegion(regionId: string | undefined): string | null {
-  // 本地片区 ID 仅作展示配置，提交时后端会再次校验；待 /checkout/options 提供后改为服务端配置
-  if (!regionId) return '请选择演示配送片区'
-  if (!getDeliveryRegion(regionId)) return '所选演示配送片区无效，请重新选择'
+/** 纯函数：按 /checkout/options 返回的当前可用片区校验，不保留任何静态片区列表 */
+export function validateRegion(
+  regionId: string | undefined,
+  regions: DeliveryRegion[],
+): string | null {
+  if (!regions.length) return '当前暂无可配送片区'
+  if (!regionId) return '请选择配送片区'
+  if (!regions.some((region) => region.id === regionId)) {
+    return '所选配送片区已停用或无效，请重新选择'
+  }
+  return null
+}
+
+/** 纯函数：按 /checkout/options 返回的当前启用省份校验 */
+export function validateProvince(province: string | undefined, provinces: string[]): string | null {
+  if (!provinces.length) return '当前暂无可寄送省份'
+  const value = (province ?? '').trim()
+  if (!value) return '请选择省份'
+  if (!provinces.includes(value)) return '所选省份当前暂不支持寄送，请重新选择'
   return null
 }
 

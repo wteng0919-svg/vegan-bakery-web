@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { BRAND } from '@/config/brand'
 import { CHANNELS, FULFILLMENTS } from '@/config/commerce'
 import { getOrderDisplayStatus } from '@/domain/orderStatus'
 import type { Order } from '@/types'
 import { formatDateTime } from '@/utils/date'
-import { getProductImage } from '@/utils/assets'
 import { formatMoney } from '@/utils/money'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ProductImage from '@/components/ui/ProductImage.vue'
 
 const props = defineProps<{ order: Order }>()
 
@@ -57,12 +56,14 @@ const fulfilmentIcon = computed(() =>
     <div class="order-card__body">
       <ul class="order-card__thumbs" aria-hidden="true">
         <li v-for="(line, index) in order.items.slice(0, 3)" :key="`${line.skuId}-${index}`">
-          <img
-            :src="getProductImage(line.imageKey)"
-            :alt="`${BRAND.name} ${line.productName} 商品插画（演示占位）`"
+          <ProductImage
+            :image-url="line.imageUrl"
+            :image-key="line.imageKey"
+            :alt="`${line.productName} ${line.skuLabel}`"
             width="64"
             height="52"
             loading="lazy"
+            :data-testid="`order-card-image-${index}`"
           />
         </li>
       </ul>
